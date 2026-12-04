@@ -247,8 +247,11 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.11.2
+- Performances : l’historique des modifications est filtré par le serveur, qui n’envoie que les lignes affichées ; le journal des requêtes s’ouvre sur les 7 derniers jours (30 ou 160 jours au choix) ; calcul des pages publiques allégé (seuls les cours du mois en cours sont relus)
+
 ### Version 1.11.1
-- Espace admin plus rapide : l’historique des modifications est filtré par le serveur (30, 100 ou 300 dernières lignes) et le journal des requêtes s’ouvre sur les 7 derniers jours (30 ou 160 jours au choix) ; calcul des pages publiques allégé
+- Espace admin : l’historique des modifications affiche les 30, 100 ou 300 dernières lignes (le choix « Toutes » est retiré)
 
 ### Version 1.11.0
 - Taux de change : les quelque 110 devises que la BCE ne publie pas (afghani, franc CFA, rial…) sont désormais mises à jour automatiquement chaque jour à partir de Frankfurter (moyenne mensuelle des cours quotidiens, revérifiée sur 3 mois) ; la BCE reste prioritaire
@@ -258,11 +261,6 @@ Deux branches seulement :
 
 ### Version 1.10.0
 - Affichage optimisé pour les smartphones (iOS et Android, écran vertical) : menu compact ☰, tableaux présentés en fiches, historique mois par mois en fiches à déplier, grille avec détails à déplier, comparaison entre pays avec la liste avant la carte, graphiques plus hauts et valeurs au toucher, boutons et champs adaptés au doigt avec clavier numérique, espace admin compris ; mêmes informations qu’à l’ordinateur
-
-### Version 1.9.11
-- Espace admin : heures du journal et de l’historique affichées à l’heure de Montréal ; journal des requêtes regroupé par passage (couleur, P1/P2), légende réécrite et détail de chaque requête, heure de dépôt des fichiers du Journal officiel
-- Espace admin : saisie manuelle des taux de change et de l’indice du coût de la vie, bouton pour retirer une saisie, étiquette « saisie admin » dans les données collectées ; bouton « Rétablir » retiré
-- Journal des requêtes et historique des modifications conservés 160 jours (durée indiquée dans l’espace admin)
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

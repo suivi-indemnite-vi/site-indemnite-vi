@@ -285,7 +285,8 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
-  {v:'1.11.1', d:'', items:['Espace admin plus rapide : l’historique des modifications est filtré par le serveur (30, 100 ou 300 dernières lignes) et le journal des requêtes s’ouvre sur les 7 derniers jours (30 ou 160 jours au choix) ; calcul des pages publiques allégé']},
+  {v:'1.11.2', d:'', items:['Performances : l’historique des modifications est filtré par le serveur, qui n’envoie que les lignes affichées ; le journal des requêtes s’ouvre sur les 7 derniers jours (30 ou 160 jours au choix) ; calcul des pages publiques allégé (seuls les cours du mois en cours sont relus)']},
+  {v:'1.11.1', d:'', items:['Espace admin : l’historique des modifications affiche les 30, 100 ou 300 dernières lignes (le choix « Toutes » est retiré)']},
   {v:'1.11.0', d:'', items:['Taux de change : les quelque 110 devises que la BCE ne publie pas (afghani, franc CFA, rial…) sont désormais mises à jour automatiquement chaque jour à partir de Frankfurter (moyenne mensuelle des cours quotidiens, revérifiée sur 3 mois) ; la BCE reste prioritaire']},
   {v:'1.10.1', d:'', items:['Espace admin : suppression de lignes de l’historique des modifications, une par une ou toutes les lignes affichées (les valeurs enregistrées ne changent pas)']},
   {v:'1.10.0', d:'', items:['Affichage optimisé pour les smartphones (iOS et Android, écran vertical) : menu compact ☰, tableaux présentés en fiches, historique mois par mois en fiches à déplier, grille avec détails à déplier, comparaison entre pays avec la liste avant la carte, graphiques plus hauts et valeurs au toucher, boutons et champs adaptés au doigt avec clavier numérique, espace admin compris ; mêmes informations qu’à l’ordinateur']},
