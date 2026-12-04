@@ -5,9 +5,9 @@
 import { getDb, schema } from '../db';
 import type { Check } from '../checks';
 
-export type Level = 'info' | 'ok' | 'warn' | 'err';
+type Level = 'info' | 'ok' | 'warn' | 'err';
 export type Value = { key: string; label: string; v: number; raw: string; dec: number; checks: Check[]; [k: string]: unknown };
-export type Entry = {
+type Entry = {
   type: 'geo' | 'fixe' | 'fx' | 'cpi'; src: string; title: string; concerne: string; url: string; method: string;
   http: number | null; ms: number | null; size: number | null; status: 'ok' | 'none' | 'retry' | 'check' | 'fail';
   values: Value[]; logs: [string, Level, string][]; err: string | null; todo: string | null; at: Date;

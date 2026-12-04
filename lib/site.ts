@@ -19,7 +19,7 @@ const Site = z.object({
   }).nullable().default(null),
   hebergement: z.object({ debut: z.string().regex(/^\d{4}-\d\d-\d\d$/), serveur: Poste('mois'), domaine: Poste('an') }).nullable().default(null),
 });
-export type SiteConf = z.infer<typeof Site>;
+type SiteConf = z.infer<typeof Site>;
 
 let cache: { at: number; conf: SiteConf } | null = null;
 

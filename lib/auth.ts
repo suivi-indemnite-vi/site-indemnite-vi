@@ -12,7 +12,7 @@ const SECRET = () => process.env.SESSION_SECRET || 'dev-uniquement-pas-pour-la-p
 const hmac = (s: string, key = SECRET()) => createHmac('sha256', key).update(s).digest('base64url');
 const BLOCK_AFTER = 5, WINDOW_MS = 3600_000, BLOCK_MS = 48 * 3600_000, SESSION_MS = 8 * 3600_000;
 
-export const COOKIE_SESSION = 'mi_session', COOKIE_ID = 'mi_id';
+const COOKIE_SESSION = 'mi_session', COOKIE_ID = 'mi_id';
 
 export function readCookie(req: Request, name: string) {
   const m = (req.headers.get('cookie') ?? '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
