@@ -1,0 +1,1 @@
+ALTER TABLE "valeurs_admin" ALTER COLUMN "valeur" SET DATA TYPE numeric(18, 6);

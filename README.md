@@ -145,7 +145,7 @@ Tâches automatiques, lançables aussi à la main :
 | `sudo /usr/local/lib/apercu.sh` | met à jour l'aperçu si une version « en préparation » est disponible | toutes les 5 minutes |
 
 Autres opérations automatiques : le **ménage** accompagne la collecte quotidienne (messages de contact effacés après 60 jours, propositions
-anciennes retirées, empreintes des votes effacées après 30 jours, journal des requêtes gardé 12 mois), le **redémarrage** du serveur se fait à
+anciennes retirées, empreintes des votes effacées après 30 jours, journal des requêtes et historique des modifications gardés 160 jours), le **redémarrage** du serveur se fait à
 04 h 47 UTC seulement si une mise à jour de sécurité d'Ubuntu l'exige, et les journaux du serveur tournent chaque semaine (8 semaines gardées).
 
 ### Vérifier les dernières mises à jour
@@ -239,7 +239,7 @@ Deux branches seulement :
 
 <!-- journal:début -->
 ### Version 1.9.10
-- Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; heures du journal et de l’historique affichées à l’heure de Montréal ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt
+- Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; heures du journal et de l’historique affichées à l’heure de Montréal ; saisie manuelle possible aussi pour les taux de change et l’indice du coût de la vie ; journal et historique conservés 160 jours ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt
 
 ### Version 1.9.9
 - Maintenance : outils de construction et de tests du site mis à jour (avertissements GitHub sur Node.js 20 supprimés)

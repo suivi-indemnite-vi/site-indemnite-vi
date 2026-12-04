@@ -12,6 +12,9 @@ import { collectLegifrance } from '../lib/collect/legifrance';
 import { nettoyerContact } from '../lib/contact';
 import { nettoyerPropositions } from '../lib/propositions';
 
+/** Durée de conservation du journal des requêtes et de l'historique des modifications */
+const CONSERVATION_JOURNAL_JOURS = 160;
+
 async function main() {
   try { process.loadEnvFile('.env'); } catch { /* sur le serveur, la configuration vient de l'environnement du conteneur */ }
   await migrate();
@@ -24,9 +27,11 @@ async function main() {
   await nettoyerContact();
   // Propositions : rejetées depuis plus de 3 mois, en attente depuis plus de 6 mois, 7 au plus par mois + partie + zone
   console.log(`Propositions retirées : ${await nettoyerPropositions()}`);
-  // Journal conservé 12 mois
   const db = await getDb() as any;
-  await db.delete(schema.journal).where(lt(schema.journal.at, new Date(Date.now() - 365 * 86400_000)));
+  // Journal des requêtes et historique des modifications : gardés 160 jours (les valeurs elles-mêmes restent)
+  const limite = new Date(Date.now() - CONSERVATION_JOURNAL_JOURS * 86400_000);
+  await db.delete(schema.journal).where(lt(schema.journal.at, limite));
+  await db.delete(schema.historique).where(lt(schema.historique.at, limite));
 }
 
 main().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });

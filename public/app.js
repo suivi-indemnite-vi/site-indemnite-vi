@@ -248,7 +248,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
-  {v:'1.9.10', d:'', items:['Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; heures du journal et de l’historique affichées à l’heure de Montréal ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt']},
+  {v:'1.9.10', d:'', items:['Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; heures du journal et de l’historique affichées à l’heure de Montréal ; saisie manuelle possible aussi pour les taux de change et l’indice du coût de la vie ; journal et historique conservés 160 jours ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt']},
   {v:'1.9.9', d:'', items:['Maintenance : outils de construction et de tests du site mis à jour (avertissements GitHub sur Node.js 20 supprimés)']},
   {v:'1.9.8', d:'', items:['Propositions : la limite des 12 heures tient aussi compte de la date, pour proposer une valeur pour un autre mois dans la même zone']},
   {v:'1.9.7', d:'', items:['Propositions : la limite des 12 heures s’applique désormais par type de valeur et par zone, pour proposer des valeurs pour d’autres zones ou pour la part fixe ; mention « Déjà proposé » sur ce qui est en attente des 12 heures']},
@@ -1019,7 +1019,7 @@ function adminProposals(){
 }
 /* Admin : historique des modifications de valeurs (import JO, validation communautaire, saisie admin, rétablissement).
    Chaque entrée garde l'ancienne et la nouvelle valeur ; une saisie admin peut être rétablie (nouvelle entrée, rien n'est effacé). */
-const hKey=(t,z,m)=>t==='fixe'?`fixe|TOUTES|${m}`:`geo|${z}|${quarterStart(m)}`;
+const hKey=(t,z,m)=>t==='fixe'?`fixe|TOUTES|${m}`:t==='fx'||t==='cpi'?`${t}|${z}|${m}`:`geo|${z}|${quarterStart(m)}`;
 const nowStr=()=>{ const d=new Date(), p=n=>String(n).padStart(2,'0'); return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 /* Contrôle du type et du format de chaque valeur, avant tout enregistrement */
 const CHK_RULE={fx:{dec:6,min:0,max:1e6,per:'jour (AAAA-MM-JJ)'},cpi:{dec:1,min:50,max:500,per:'mois (AAAA-MM)'},geo:{dec:2,min:-50,max:50,per:'date d’effet (AAAA-MM-01)'},geoEur:{dec:2,min:0,max:20000,per:'mois (AAAA-MM)'},fixe:{dec:2,min:500,max:1500,per:'mois (AAAA-MM)'}};
@@ -1046,12 +1046,10 @@ function adminHistory(){
   const all=st.hist.map((h,i)=>({...h,i}));
   const shown=all.filter(h=>(!hf.t||h.t===hf.t)&&(!hf.z||h.z===hf.z)&&(!hf.o||h.orig===hf.o)&&(!hf.c||(hf.c==='ko')===isKo(h)));
   const lim=N==='all'?shown.length:+N, nKo=all.filter(isKo).length;
-  const latest={}; all.forEach(h=>{ const k=hKey(h.t,h.z,h.m); if(!(k in latest)) latest[k]=h.i; });
   const val=(h,v)=>v==null?'<span class="muted">aucune</span>':fmt(v,h.dec||2)+(h.t==='geo'||h.t==='fixe'?' €':'');
-  const what=h=>h.t==='geo'||h.t==='fixe'?`valable à partir du ${d1(h.t==='fixe'?h.m:quarterStart(h.m))}`:h.t==='fx'?`moyenne provisoire de ${mlabel(h.m)}`:`indice de ${mlabel(h.m)}`;
+  const what=h=>h.t==='geo'||h.t==='fixe'?`valable à partir du ${d1(h.t==='fixe'?h.m:quarterStart(h.m))}`:h.t==='fx'?`${h.m===CURRENT_MONTH?'moyenne provisoire':'moyenne'} de ${mlabel(h.m)}`:`indice de ${mlabel(h.m)}`;
   const hd=st.hDet||(st.hDet={});
   const rows=shown.slice(0,lim).map(h=>{ const base=h.old!=null?h.old:h.prev, d=base!=null&&h.nw!=null?h.nw-base:null, c=chkOf(h), ko=isKo(h);
-    const canRest=(h.orig==='man'||h.orig==='rest')&&!ko&&latest[hKey(h.t,h.z,h.m)]===h.i;
     const tip=c?c.map(x=>`${x.ok?'✓':'✗'} ${x.c} : ${x.got} (attendu : ${x.exp})`).join('\n'):'';
     return `<tr${ko?' class="apifail"':''}><td class="num">${esc(h.at)}<br><span class="small muted">${esc(h.who)}</span></td>
       <td><strong>${TL[h.t]}</strong> · ${esc(zLab(h.t,h.z))}<br><span class="small muted">${what(h)}</span></td>
@@ -1059,8 +1057,7 @@ function adminHistory(){
       <td class="r num">${d==null?'—':(d>=0?'+':'')+fmt(d,h.dec||2)+(h.t==='geo'||h.t==='fixe'?' €':'')+'<br><span class="small muted">'+pct(h.nw/base-1)+(h.old==null&&h.prev!=null?' / mois préc.':'')+'</span>'}</td>
       <td>${c?`<button class="chkbtn ${ko?'down':'up'}" type="button" data-hchk="${h.i}" aria-expanded="${!!hd[h.i]}">${ko?'✗ refusée':'✓ conforme'} <span class="small">${hd[h.i]?'▾':'▸'}</span></button><br><span class="small ${ko?'down':'muted'}">${ko?esc(c.filter(x=>!x.ok).map(x=>x.c).join(', '))+' · non enregistrée':'enregistrée'}</span>`:'<span class="small muted">—</span>'}</td>
       <td><span class="pill ${h.orig==='jo'||h.orig==='bce'||h.orig==='statcan'?'ok':h.orig==='man'||h.orig==='rest'?'mid':''}">${ORIG[h.orig]}</span></td>
-      <td class="small">${h.src||'—'}</td>
-      <td>${canRest?`<button class="btn ghost" type="button" data-hrest="${h.i}">Rétablir ${h.old==null?'(supprimer)':fmt(h.old)+' €'}</button>`:''}</td></tr>${c&&hd[h.i]?`<tr class="apidet"><td colspan="9"><div class="apibox">
+      <td class="small">${h.src||'—'}</td></tr>${c&&hd[h.i]?`<tr class="apidet"><td colspan="8"><div class="apibox">
         <div class="small"><strong>Valeur contrôlée</strong> : <code>${esc(h.raw||h.chkOn||String(h.nw))}</code>${h.chkOn&&h.raw==null?'':''} · ${ko?'<strong class="down">refusée : rien n’a été enregistré, la valeur précédente reste en place</strong>':'<span class="up">conforme : enregistrée</span>'}</div>
         <table class="list chktab"><thead><tr><th>Contrôle</th><th>Attendu</th><th>Reçu</th><th>Résultat</th></tr></thead><tbody>${c.map(x=>`<tr${x.ok?'':' class="apifail"'}><td><strong>${esc(x.c)}</strong></td><td>${esc(x.exp)}</td><td><code>${esc(x.got)}</code></td><td class="${x.ok?'up':'down'}">${x.ok?'✓ OK':'✗ Échec'}</td></tr>`).join('')}</tbody></table></div></td></tr>`:''}`; }).join('');
   return `<div class="panel"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">Historique des modifications</h2>${nKo?`<span class="pill bad">${nKo} valeur${nKo>1?'s':''} refusée${nKo>1?'s':''}</span>`:''}</div>
@@ -1070,34 +1067,50 @@ function adminHistory(){
       ${sel('hfOrig','Origine',Object.entries(ORIG),hf.o)}
       ${sel('hfChk','Contrôle type / format',[['ok','✓ Conforme (enregistrée)'],['ko','✗ Refusée (non enregistrée)']],hf.c)}
       ${sel('hfN','Afficher',[['30','30 dernières'],['100','100 dernières'],['all','Toutes ('+shown.length+')']],N,'')}</div>
-    <ul class="small muted" style="margin:0;padding-left:18px"><li>Chaque nouvelle valeur (indemnité, taux de change, indice des prix) est contrôlée avant d’être enregistrée : type, format, plage, date. Cliquer sur « ✓ conforme » ou « ✗ refusée » pour voir le détail des 4 contrôles.</li><li><strong class="down">En rouge</strong> : valeur refusée, non enregistrée (la valeur précédente reste en place).</li><li>Rien n’est effacé : « Rétablir » ajoute une nouvelle ligne avec l’ancienne valeur. Heures de Montréal.</li></ul>
-    <div class="tscroll"><table class="list atab"><thead><tr><th>Date · auteur</th><th>Valeur modifiée</th><th class="r">Avant</th><th class="r">Après</th><th class="r">Écart</th><th>Contrôle</th><th>Origine</th><th>Source</th><th>Action</th></tr></thead>
-    <tbody>${rows||'<tr><td colspan="9" class="muted">Aucune modification pour ces filtres.</td></tr>'}</tbody></table></div>
+    <ul class="small muted" style="margin:0;padding-left:18px"><li>Chaque nouvelle valeur (indemnité, taux de change, indice des prix) est contrôlée avant d’être enregistrée : type, format, plage, date. Cliquer sur « ✓ conforme » ou « ✗ refusée » pour voir le détail des 4 contrôles.</li><li><strong class="down">En rouge</strong> : valeur refusée, non enregistrée (la valeur précédente reste en place).</li><li>Pour corriger une valeur : « Saisir ou corriger une valeur » ci-dessus (une nouvelle ligne s’ajoute ici). Heures de Montréal.</li><li><strong>Conservation : 160 jours.</strong> Les lignes plus anciennes sont effacées chaque jour, après la récupération des données ; les valeurs elles-mêmes restent sur le site.</li></ul>
+    <div class="tscroll"><table class="list atab"><thead><tr><th>Date · auteur</th><th>Valeur modifiée</th><th class="r">Avant</th><th class="r">Après</th><th class="r">Écart</th><th>Contrôle</th><th>Origine</th><th>Source</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="8" class="muted">Aucune modification pour ces filtres.</td></tr>'}</tbody></table></div>
     <p class="small muted" style="margin:0">${Math.min(lim,shown.length)} ligne(s) affichée(s) sur ${shown.length}.</p></div>`;
 }
 /* Admin : saisir ou corriger une valeur (part géographique d'une zone, ou part fixe), avec la valeur existante et sa source */
+const MT={geo:'Part géographique',fixe:'Part fixe',fx:'Taux de change',cpi:'Indice du coût de la vie'};
+const cpiZones=()=>Object.keys(D.canada||{}).filter(z=>D.canada[z].series.some(r=>r.cpi!=null));
+const mKey=mf=>mf.t==='fixe'?'TOUTES':mf.t==='fx'?mf.dev:mf.t==='cpi'?mf.cz:mf.z;
+const mUnit=(t,v)=>t==='fx'?String(+v).replace('.',','):t==='cpi'?fmt(v,1):fmt(v)+' €';
 function adminCurrent(t,z,m){
   const ov=st.ovr&&st.ovr[hKey(t,z,m)];
-  if(ov) return ov.v==null?null:{v:ov.v, tag:'<span class="pill mid">Saisie admin</span>', src:esc(ov.src), q:t==='fixe'?m:quarterStart(m)};
+  if(ov) return ov.v==null?null:{v:ov.v, tag:'<span class="pill mid">Saisie admin</span>', src:esc(ov.src), q:t==='geo'?quarterStart(m):m};
+  if(t==='fx'){ const i=H.months.indexOf(m), v=H.fx[z]?H.fx[z][i]:null; return v==null?null:{v, tag:`<span class="pill ok">${m===CURRENT_MONTH?'moyenne provisoire':'moyenne du mois'}</span>`, src:'Banque centrale européenne (cours de référence)', q:m}; }
+  if(t==='cpi'){ const r=(D.canada[z]?.series||[]).find(x=>x.m===m); return !r||r.cpi==null?null:{v:r.cpi, tag:'<span class="pill ok">Statistique Canada</span>', src:'Statistique Canada (IPC mensuel)', q:m}; }
   if(t==='fixe'){ const v=fixeAt(m); return v==null?null:{v, tag:fixePill, src:fixeLinks(m,true)}; }
   const s=seriesFor(z), r=s&&s.find(x=>x.m===m); if(!r||r.geo==null) return null;
   const [fl,fc]=fiab(r.statut);
   return {v:r.geo, tag:`<span class="pill ${fc}">${fl}</span>`, src:r.community?`communauté (<a href="/proposer">voir les votes</a>)`:(r.srcId?`<a href="${LF(r.srcId)}" target="_blank" rel="noopener">arrêté du Journal officiel</a>`:'—'), q:quarterStart(m)};
 }
 function adminManual(){
-  const mf=st.mf||(st.mf={t:'geo',z:st.zone,m:CURRENT_PERIOD}), fixe=mf.t==='fixe';
-  const cur=adminCurrent(mf.t,mf.z,mf.m);
+  const mf=st.mf||(st.mf={t:'geo',z:st.zone,m:CURRENT_PERIOD});
+  const devs=Object.keys(H.fx).filter(d=>d!=='EUR').sort(), czs=cpiZones();
+  if(!mf.dev||!devs.includes(mf.dev)) mf.dev=devs.includes('CAD')?'CAD':devs[0];
+  if(!mf.cz||!czs.includes(mf.cz)) mf.cz=czs[0];
+  const t=mf.t, k=mKey(mf), cur=adminCurrent(t,k,mf.m);
   const zones=[...D.zones].sort((a,b)=>zoneLabel(a.z).localeCompare(zoneLabel(b.z),'fr'));
+  const what=t==='fixe'?'part fixe':t==='fx'?'taux de change · 1 € = … '+esc(k):t==='cpi'?'indice du coût de la vie · '+esc(D.canada[k]?.label||k):'part géographique · '+esc(zoneLabel(k));
+  const keyField=t==='fixe'?'<div class="field"><label>Zone</label><span class="muted" style="padding:8px 0">Toutes les zones (part fixe identique partout)</span></div>'
+    :t==='fx'?`<div class="field"><label for="mdev">Devise</label><select id="mdev">${devs.map(d=>`<option value="${esc(d)}" ${d===k?'selected':''}>${esc(d)}</option>`).join('')}</select></div>`
+    :t==='cpi'?`<div class="field"><label for="mcz">Ville de l’indice</label><select id="mcz">${czs.map(z=>`<option value="${esc(z)}" ${z===k?'selected':''}>${esc(D.canada[z].label)}</option>`).join('')}</select></div>`
+    :`<div class="field"><label for="mzone">Zone</label><select id="mzone">${zones.map(x=>`<option value="${esc(x.z)}" ${x.z===k?'selected':''}>${esc(zoneLabel(x.z))}</option>`).join('')}</select></div>`;
+  const lab=t==='fx'?`Nouveau taux (1 € = … ${esc(k)}, jusqu’à 6 décimales)`:t==='cpi'?'Nouvel indice (1 décimale, ex. 171,6)':'Nouveau montant (€) ou variation (%)';
+  const ph=t==='fx'?(cur?fmt(cur.v,4):'1,5439'):t==='cpi'?(cur?fmt(cur.v,1):'171,6'):`${cur?fmt(cur.v):'1889,73'} ou +0,71 %`;
+  const srcPh=t==='fx'?'ex. lien de la BCE':t==='cpi'?'ex. lien de Statistique Canada':'ex. lien Légifrance de l’arrêté';
   return `<form class="panel card" id="manual" novalidate><h2>Saisir ou corriger une valeur</h2>
-    <div class="field"><label>Partie de l'indemnité</label><div class="seg" role="group"><button type="button" data-mt="geo" aria-pressed="${!fixe}">Part géographique</button><button type="button" data-mt="fixe" aria-pressed="${fixe}">Part fixe</button></div></div>
-    <div class="row">${fixe?'<div class="field"><label>Zone</label><span class="muted" style="padding:8px 0">Toutes les zones (part fixe identique partout)</span></div>'
-      :`<div class="field"><label for="mzone">Zone</label><select id="mzone">${zones.map(x=>`<option value="${esc(x.z)}" ${x.z===mf.z?'selected':''}>${esc(zoneLabel(x.z))}</option>`).join('')}</select></div>`}
+    <div class="field"><label>Donnée</label><div class="seg" role="group">${Object.entries(MT).map(([v,l])=>`<button type="button" data-mt="${v}" aria-pressed="${t===v}">${l}</button>`).join('')}</div></div>
+    <div class="row">${keyField}
       <div class="field"><label for="mmonth">Mois</label><input type="month" id="mmonth" value="${mf.m}" min="2014-01" max="${CURRENT_MONTH}"></div></div>
     <div class="note small" style="display:grid;gap:4px">${cur
-      ? `<span><strong>Valeur actuelle</strong> (${fixe?'part fixe':'part géographique · '+esc(zoneLabel(mf.z))}, ${mlabel(mf.m)}) : <strong class="num">${fmt(cur.v)} €</strong> ${cur.tag}</span><span>Source : ${cur.src}</span>${!fixe&&cur.q!==mf.m?`<span class="muted">La part géographique change par trimestre : cette valeur s'applique depuis le ${d1(cur.q)}.</span>`:''}<span class="muted">Une nouvelle saisie la remplacera (l'ancienne valeur reste dans l'historique des modifications).</span>`
-      : `<span><strong>Aucune valeur</strong> pour ${fixe?'la part fixe':esc(zoneLabel(mf.z))} en ${mlabel(mf.m)} : la saisie créera la valeur.</span>`}</div>
-    <div class="row"><div class="field"><label for="mval">Nouveau montant (€) ou variation (%)</label><input type="text" id="mval" placeholder="${cur?fmt(cur.v):'1889,73'} ou +0,71 %"></div>
-      <div class="field"><label for="msrc">Source (lien ou référence)</label><input type="text" id="msrc" placeholder="ex. lien Légifrance de l'arrêté"></div></div>
+      ? `<span><strong>Valeur actuelle</strong> (${what}, ${mlabel(mf.m)}) : <strong class="num">${mUnit(t,cur.v)}</strong> ${cur.tag}</span><span>Source : ${cur.src}</span>${t==='geo'&&cur.q!==mf.m?`<span class="muted">La part géographique change par trimestre : cette valeur s'applique depuis le ${d1(cur.q)}.</span>`:''}<span class="muted">Une nouvelle saisie la remplacera (l'ancienne valeur reste dans l'historique des modifications).</span>`
+      : `<span><strong>Aucune valeur</strong> (${what}) en ${mlabel(mf.m)} : la saisie créera la valeur.</span>`}${t==='fx'||t==='cpi'?'<span class="muted">Une valeur saisie ici reste en place : la récupération automatique ne l’écrase pas.</span>':''}</div>
+    <div class="row"><div class="field"><label for="mval">${lab}</label><input type="text" id="mval" placeholder="${ph}"></div>
+      <div class="field"><label for="msrc">Source (lien ou référence)</label><input type="text" id="msrc" placeholder="${srcPh}"></div></div>
     <div><button class="btn" type="submit">Enregistrer</button></div></form>`;
 }
 /* ---------- Admin : journal des requêtes (données RÉELLES d'un passage de collecte, fichier journal.json) ---------- */
@@ -1196,7 +1209,7 @@ function adminApiLog(){
       <select id="apType" aria-label="Type"><option value="">Tous les types</option>${Object.entries(API_TYPES).map(([k,l])=>`<option value="${k}" ${f.type===k?'selected':''}>${l}</option>`).join('')}</select>
       <input id="apQ" type="search" value="${esc(f.q||'')}" placeholder="Zone ou devise (ex. Montréal, CAD)…" aria-label="Rechercher une zone ou une devise">
       <label class="small apichk"><input type="checkbox" id="apFail" ${f.fail?'checked':''}> Échecs seulement</label></div>
-    <p class="small muted" style="margin:0"><strong>${rows.length} ligne(s)</strong> : une ligne par requête envoyée à une source, ou par valeur reçue.<br>Cliquez sur une ligne pour voir le détail, les contrôles et le journal pas à pas.</p>
+    <p class="small muted" style="margin:0"><strong>${rows.length} ligne(s)</strong> : une ligne par requête envoyée à une source, ou par valeur reçue.<br>Cliquez sur une ligne pour voir le détail, les contrôles et le journal pas à pas.<br><strong>Conservation : 160 jours.</strong> Les requêtes plus anciennes sont effacées chaque jour, après la récupération des données.</p>
     <p class="small muted" style="margin:8px 0 0"><strong>Comment lire les repères</strong></p>
     <div class="small muted" style="display:grid;grid-template-columns:max-content 1fr;gap:5px 10px;align-items:center;margin:6px 0 0"><span><span class="pill step" style="white-space:nowrap">2/5</span></span><span>2e requête sur 5 d’un même passage. Exemple : la part fixe demande 5 requêtes (jeton, 3 textes, calcul).</span><span><span class="pill step" style="--g:30;white-space:nowrap">P2 · 2/5</span></span><span>2e passage du jour pour cette source, par exemple un import lancé à la main. Les requêtes d’un même passage ont la même couleur.</span><span><span class="pill step" style="white-space:nowrap">valeur 1/3</span></span><span>1re des 3 valeurs reçues en une seule requête (coût de la vie : 3 mois d’indice).</span><span class="pill" style="white-space:nowrap">Rien de nouveau</span><span>La source a répondu, mais aucune valeur n’a changé.</span></div>
     <details class="small muted" style="margin-top:6px"><summary style="cursor:pointer">Que fait chaque requête ? (par type de donnée)</summary>
@@ -1767,9 +1780,6 @@ document.addEventListener('click',e=>{
   const dp=t.closest('[data-delprop]'); if(dp){ if(!confirm('Supprimer définitivement cette proposition et ses votes ?')) return; moderer(dp,'supprimer','Proposition supprimée.'); return; }
   if(t.closest('#capRun')){ apiPost('/api/admin/propositions/nettoyer',{}).then(async d=>{ if(d.blocked) return blockNow(d.until); await loadPropositions(); toast(d.retirees?`Nettoyage : ${d.retirees} proposition(s) retirée(s).`:'Nettoyage : rien à retirer.'); render(); }).catch(()=>toast('Nettoyage impossible : pas de réponse du serveur.')); return; }
   const hc=t.closest('[data-hchk]'); if(hc){ const k=hc.dataset.hchk; st.hDet[k]=!st.hDet[k]; render(); return; }
-  const hr=t.closest('[data-hrest]'); if(hr){ const h=st.hist[+hr.dataset.hrest];
-    apiPost('/api/admin/saisie',{t:h.t,z:h.z,m:h.m,mode:st.mode,value:h.old,src:`retour à la valeur du ${h.at.slice(0,10)}`,rest:true}).then(async r=>{
-      if(r.blocked) return blockNow(r.until); await reloadAll(); toast('Valeur rétablie : une nouvelle ligne est ajoutée à l’historique.'); }); return; }
   const im=t.closest('[data-imp]'); if(im){ if(im.disabled) return; const lab=im.textContent; im.disabled=true; im.textContent='Import en cours… (jusqu’à quelques minutes)'; apiPost('/api/admin/collecte',{quoi:im.dataset.imp}).then(async d=>{ if(d.blocked) return blockNow(d.until); if(!d.resultats){ toast('Import impossible : '+(d.error||'erreur')); im.disabled=false; im.textContent=lab; return; } await reloadAll(); toast('Import terminé : '+d.resultats.map(x=>x.source+(x.ok?' ✓':' ✗ ('+x.erreur+')')).join(' · ')+'. Détail dans le journal des requêtes.'); }).catch(()=>{ toast('Import impossible : pas de réponse du serveur.'); im.disabled=false; im.textContent=lab; }); return; }
   if(t.closest('#toggleStats')){ let off=false; try{ off=localStorage.getItem('noStats')==='1'; localStorage.setItem('noStats', off?'0':'1'); }catch(e){} if(!off){ statsFile=[]; statsPret=false; document.getElementById('umami-js')?.remove(); try{ delete window.umami; }catch(e){} } toast(off?'Mesure d’audience acceptée. Merci !':'Mesure d’audience refusée : vos visites ne sont plus comptées.'); render(); return; }
   const ap=t.closest('[data-apid]'); if(ap){ const k=ap.dataset.apid; st.apiDet[k]=!st.apiDet[k]; render(); return; }
@@ -1793,6 +1803,8 @@ document.addEventListener('change',e=>{
   const AK={apType:'type'}; if(AK[e.target.id]){ apiFilters()[AK[e.target.id]]=e.target.value||undefined; apiSave(); render(); }
   if(e.target.id==='apFail'){ apiFilters().fail=e.target.checked||undefined; apiSave(); render(); }
   if(e.target.id==='mzone'){ st.mf.z=e.target.value; render(); }
+  if(e.target.id==='mdev'){ st.mf.dev=e.target.value; render(); }
+  if(e.target.id==='mcz'){ st.mf.cz=e.target.value; render(); }
   if(e.target.id==='mmonth'&&e.target.value){ st.mf.m=e.target.value; render(); }
   if(e.target.id==='admCur'){ st.admCur=e.target.value; render(); }
   if(e.target.id==='paEnd'){ st.paEnd=e.target.value===CURRENT_MONTH?null:e.target.value; render(); }
@@ -1823,12 +1835,12 @@ document.addEventListener('submit',e=>{
       if(r.blocked) return blockNow(r.until);
       if(!r.ok){ toast(/réseau/.test(r.error||'')?r.error:'Email ou mot de passe incorrect.'); return; }
       await loadAdmin(); render(); }); return; }
-  if(e.target.id==='manual'){ const raw=$('#mval').value.trim(); if(!raw){ toast('Indiquez un montant en € ou une variation en %.'); return; }
+  if(e.target.id==='manual'){ const raw=$('#mval').value.trim(); if(!raw){ toast('Indiquez une valeur.'); return; }
     const mf=st.mf, src=$('#msrc').value.trim()||'saisie admin';
-    apiPost('/api/admin/saisie',{t:mf.t,z:mf.t==='fixe'?'TOUTES':mf.z,m:mf.m,mode:st.mode,raw,src}).then(async r=>{
+    apiPost('/api/admin/saisie',{t:mf.t,z:mKey(mf),m:mf.m,mode:st.mode,raw,src}).then(async r=>{
       if(r.blocked) return blockNow(r.until); if(r.error){ toast('Erreur : '+r.error); return; }
       await reloadAll();
-      toast(r.refused?'Valeur refusée (contrôle '+r.failed+') : rien n’est enregistré, voir l’historique.':`Enregistré : ${fmt(r.value)} €, source : ${src}.`); }); return; }
+      toast(r.refused?'Valeur refusée (contrôle '+r.failed+') : rien n’est enregistré, voir l’historique.':`Enregistré : ${mUnit(mf.t,r.value)}, source : ${src}.`); }); return; }
   if(e.target.id==='pform'){ const i=$('#pval'); const v=parseFloat(i.value.replace(',','.')); if(!isFinite(v)){ toast('Indiquez un montant ou une variation.'); return; }
     if(!captchaOk('pcap')){ toast('Cochez la vérification anti-robot.'); return; }
     if(dejaPropose(st.ptype==='fixe'?'fixe':'geo',$('#pzone')?.value,$('#pmonth').value)){ toast('Déjà proposé pour ce type, cette zone et cette date : choisissez une autre date, une autre zone ou un autre type.'); return; }

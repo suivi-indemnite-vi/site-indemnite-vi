@@ -65,7 +65,7 @@ export const coutVie = pgTable('cout_vie', {
   publieLe: date('publie_le'),
 }, (t) => [primaryKey({ columns: [t.zone, t.mois] })]);
 
-/** Historique des modifications : ajout seul, jamais modifié ni supprimé */
+/** Historique des modifications : ajout seul, jamais modifié ; lignes effacées après 160 jours */
 export const historique = pgTable('historique', {
   id: serial('id').primaryKey(),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
@@ -86,10 +86,10 @@ export const historique = pgTable('historique', {
 export const valeursAdmin = pgTable('valeurs_admin', {
   id: serial('id').primaryKey(),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-  donnee: text('donnee').notNull(),        // geo, fixe
-  cle: text('cle').notNull(),              // zone (ou TOUTES pour la part fixe)
+  donnee: text('donnee').notNull(),        // geo-vie, geo-via, fixe, fx, cpi
+  cle: text('cle').notNull(),              // zone, devise (taux) ou TOUTES (part fixe)
   periode: text('periode').notNull(),      // AAAA-MM (début de trimestre pour la part géo)
-  valeur: numeric('valeur', { precision: 10, scale: 2 }),   // vide = valeur saisie retirée
+  valeur: numeric('valeur', { precision: 18, scale: 6 }),   // vide = valeur saisie retirée
   source: text('source').notNull(),
 });
 

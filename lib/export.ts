@@ -58,7 +58,16 @@ export async function buildExports() {
   // Valeurs saisies par l'admin (la plus récente l'emporte) : elles remplacent la valeur publiée
   const ovr = new Map<string, any>();
   for (const o of await db.select().from(schema.valeursAdmin).orderBy(asc(schema.valeursAdmin.id))) ovr.set(`${o.donnee}|${o.cle}|${o.periode}`, o);
+  const fxOvr = new Map<string, number>();   // « devise|mois » → taux saisi par l'admin
   for (const o of ovr.values()) {
+    if (o.donnee === 'fx') { if (o.valeur != null) fxOvr.set(`${o.cle}|${o.periode}`, Number(o.valeur)); continue; }
+    if (o.donnee === 'cpi') {
+      if (o.valeur == null) continue;
+      const r = cpi.find((x: any) => x.zone === o.cle && x.mois === o.periode);
+      if (r) r.indice = o.valeur;
+      else { const ref = cpi.find((x: any) => x.zone === o.cle); cpi.push({ zone: o.cle, mois: o.periode, indice: o.valeur, serie: ref?.serie ?? o.cle, publieLe: null, source: 'saisie admin' }); cpi.sort((a: any, b: any) => a.mois.localeCompare(b.mois)); }
+      continue;
+    }
     if (o.donnee === 'fixe') {
       if (o.valeur == null) continue;
       const i = fixes.findIndex((f: any) => ds(f.dateEffet).slice(0, 7) === o.periode);
@@ -84,9 +93,10 @@ export async function buildExports() {
   // Taux mensuels par devise (mois en cours : moyenne provisoire des cours quotidiens quand ils existent)
   const fxBy: Record<string, Record<string, any>> = {};
   for (const r of fxRows) (fxBy[r.devise] ??= {})[r.mois] = r;
+  for (const [k, v] of fxOvr) { const [c, m] = k.split('|'); (fxBy[c] ??= {})[m] = { devise: c, mois: m, taux: v, source: 'saisie admin' }; }
   const fx: Record<string, (number | null)[]> = {}, fxSrc: Record<string, string> = {};
   for (const c of Object.keys(fxBy).sort()) {
-    fx[c] = months.map((m) => (m === curM && provAvg(c) != null ? provAvg(c) : fxBy[c][m] ? Math.round(Number(fxBy[c][m].taux) * 1e6) / 1e6 : null));
+    fx[c] = months.map((m) => (m === curM && provAvg(c) != null && !fxOvr.has(`${c}|${m}`) ? provAvg(c) : fxBy[c][m] ? Math.round(Number(fxBy[c][m].taux) * 1e6) / 1e6 : null));
     const rs = Object.values(fxBy[c]); fxSrc[c] = rs.filter((r: any) => String(r.source).startsWith('BCE')).length > rs.length / 2 ? 'BCE' : 'Frankfurter';
   }
 
