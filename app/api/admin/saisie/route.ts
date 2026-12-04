@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { and, eq, desc } from 'drizzle-orm';
+import { and, asc, eq, desc } from 'drizzle-orm';
 import { getDb, schema } from '@/lib/db';
 import { guardAdmin, sameOrigin } from '@/lib/admin-api';
 import { checkVal, allOk } from '@/lib/checks';
@@ -41,6 +41,16 @@ const cible = (t: string, z: string, m: string, mode: string) => ({
 export async function GET(req: Request) {
   const g = await guardAdmin(req); if (g) return g;
   const q = new URL(req.url).searchParams;
+  if (q.get('liste')) {
+    // Saisies admin encore en place (la plus récente par donnée, clé et période), pour « Données collectées »
+    const last = new Map<string, any>();
+    for (const o of await (await getDb() as any).select().from(schema.valeursAdmin).orderBy(asc(schema.valeursAdmin.id))) last.set(`${o.donnee}|${o.cle}|${o.periode}`, o);
+    const liste = [...last.values()].filter((o) => o.valeur != null).map((o) => {
+      const [t, mode] = String(o.donnee).split('-');
+      return { t, mode: mode ?? null, z: o.cle, m: o.periode, v: Number(o.valeur), src: o.source };
+    });
+    return Response.json({ liste });
+  }
   const p = Body.pick({ t: true, z: true, m: true, mode: true }).safeParse({ t: q.get('t'), z: q.get('z') ?? '', m: q.get('m'), mode: q.get('mode') ?? 'vie' });
   if (!p.success) return Response.json({ error: 'requête invalide' }, { status: 400 });
   const { periode, cle, donnee } = cible(p.data.t, p.data.z, p.data.m, p.data.mode), db = await getDb() as any;

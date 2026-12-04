@@ -1078,6 +1078,7 @@ const cpiZones=()=>Object.keys(D.canada||{}).filter(z=>D.canada[z].series.some(r
 const mKey=mf=>mf.t==='fixe'?'TOUTES':mf.t==='fx'?mf.dev:mf.t==='cpi'?mf.cz:mf.z;
 // Saisie admin en place et valeur de la source qui reprendrait sa place si on la retire
 function mInfo(t,k,m){ const key=[t,k,m,st.mode].join('|'); st.mInfo=st.mInfo||{}; if(st.mInfo[key]) return st.mInfo[key]; st.mInfo[key]={ready:false}; getJson(`/api/admin/saisie?t=${encodeURIComponent(t)}&z=${encodeURIComponent(k)}&m=${m}&mode=${st.mode}`).then(r=>{ st.mInfo[key]={ready:true,admin:r.admin,source:r.source}; render(); }).catch(()=>{}); return st.mInfo[key]; }
+function ovrList(){ if(st.ovrList) return st.ovrList; if(!st.ovrLoad){ st.ovrLoad=true; getJson('/api/admin/saisie?liste=1').then(r=>{ st.ovrList=r.liste||[]; st.ovrLoad=false; render(); }).catch(()=>{ st.ovrLoad=false; }); } return []; }
 const mUnit=(t,v)=>t==='fx'?String(+v).replace('.',','):t==='cpi'?fmt(v,1):fmt(v)+' €';
 function adminCurrent(t,z,m){
   const ov=st.ovr&&st.ovr[hKey(t,z,m)];
@@ -1368,13 +1369,14 @@ async function downloadCSV(all){
 }
 /* Données collectées et stockées (consultables par l'admin uniquement, pas publiées aux visiteurs) */
 function adminData(){
+  const OV=ovrList(), ovAt=(t,z,m)=>OV.find(o=>o.t===t&&(t==='fixe'||o.z===z)&&o.m===m), tagA='<span class="pill mid">saisie admin</span>';
   const Dd=H.daily||{dates:[],rates:{}}, curs=Object.keys(Dd.rates);
   const cur=curs.includes(st.admCur)?st.admCur:(curs.includes('CAD')?'CAD':curs[0]);
   const vals=Dd.rates[cur]||[]; let sum=0,n=0;
   const fxRows=Dd.dates.map((d,i)=>{ const v=vals[i]; if(v!=null){sum+=v;n++;} return `<tr><td>${fmtDay(d)}</td><td class="r num">${v==null?'—':fmt(v,4)}</td><td class="r num">${n?fmt(sum/n,4):'—'}</td><td class="r small muted">${n} cours</td></tr>`; }).reverse().join('');
   const cpiN=st.cpiN||'4', cs=D.canada['CANADA (AUTRES VILLES)'].series.filter(r=>r.cpi!=null), cpiAll=cs.map((r,i)=>({m:r.m,v:r.cpi,m1:i>0?r.cpi/cs[i-1].cpi-1:null,m12:i>=12?r.cpi/cs[i-12].cpi-1:null}));
-  const cpiRows=(cpiN==='all'?cpiAll:cpiAll.slice(-cpiN)).reverse().map(r=>`<tr><td>${mlabel(r.m)}</td><td class="r num"><strong>${fmt(r.v,1)}</strong></td><td class="r num ${cls(r.m1,true)}">${pct(r.m1)}</td><td class="r num ${cls(r.m12,true)}">${pct(r.m12)}</td></tr>`).join('');
-  const fixeRows=[...FIXE].reverse().map(([m,v],i,arr)=>`<tr><td>${d1(m)}</td><td class="r num"><strong>${fmt(v)} €</strong>${i<arr.length-1?`<br><span class="small muted">${pct(v/arr[i+1][1]-1)}</span>`:''}</td><td class="small">${fixeLinks(m,true)}</td></tr>`).join('');
+  const cpiRows=(cpiN==='all'?cpiAll:cpiAll.slice(-cpiN)).reverse().map(r=>`<tr><td>${mlabel(r.m)}</td><td class="r num"><strong>${fmt(r.v,1)}</strong>${ovAt('cpi','CANADA (AUTRES VILLES)',r.m)?' '+tagA:''}</td><td class="r num ${cls(r.m1,true)}">${pct(r.m1)}</td><td class="r num ${cls(r.m12,true)}">${pct(r.m12)}</td></tr>`).join('');
+  const fixeRows=[...FIXE].reverse().map(([m,v],i,arr)=>`<tr><td>${d1(m)}</td><td class="r num"><strong>${fmt(v)} €</strong>${ovAt('fixe','TOUTES',m)?' '+tagA:''}${i<arr.length-1?`<br><span class="small muted">${pct(v/arr[i+1][1]-1)}</span>`:''}</td><td class="small">${fixeLinks(m,true)}</td></tr>`).join('');
   const LF=id=>`https://www.legifrance.gouv.fr/jorf/id/${id}`;
   return `<div class="panel"><h2>Données collectées (stockées, visibles par l'admin seulement)</h2>
     <ul class="small muted" style="margin:0;padding-left:18px;display:grid;gap:2px">
@@ -1384,6 +1386,7 @@ function adminData(){
     <div class="grid2">
       <div><div class="phead" style="justify-content:space-between"><h3 style="margin:0">Cours quotidiens · ${mlabel(H.prov.month)}</h3><select id="admCur" aria-label="Devise">${curs.map(c=>`<option ${c===cur?'selected':''}>${c}</option>`).join('')}</select></div>
         <div class="tscroll" style="max-height:300px;overflow-y:auto"><table class="list"><thead><tr><th>Jour</th><th class="r">1 € = ${cur}</th><th class="r">Moyenne du mois<br><span class="small muted" style="font-weight:400">depuis le 01/${H.prov.month.slice(5)}</span></th><th class="r">Base</th></tr></thead><tbody>${fxRows}</tbody></table></div>
+        ${(()=>{ const o=ovAt('fx',cur,H.prov.month); return o?`<p class="small" style="margin:6px 0 0">Moyenne retenue pour ${mlabel(H.prov.month)} : <strong class="num">${mUnit('fx',o.v)}</strong> ${tagA} <span class="muted">(remplace la moyenne des cours ci-dessus)</span></p>`:''; })()}
         <p class="src">Source : BCE, cours de référence quotidiens (${curs.length} devises ; les autres via Frankfurter). Pas de cours le week-end ni les jours fériés TARGET.</p></div>
       <div><div class="phead" style="justify-content:space-between"><h3 style="margin:0">Indice du coût de la vie · Montréal</h3><select id="admCpiN" aria-label="Nombre de mois">${[['4','4 derniers mois'],['12','12 derniers mois'],['24','24 derniers mois'],['all','Tout ('+cpiAll.length+' mois)']].map(([v,l])=>`<option value="${v}" ${cpiN===v?'selected':''}>${l}</option>`).join('')}</select></div>
         <div class="tscroll" style="max-height:300px;overflow-y:auto"><table class="list"><thead><tr><th>Mois</th><th class="r">Indice<br><span class="small muted" style="font-weight:400">2002 = 100</span></th><th class="r">Sur 1 mois</th><th class="r">Sur 12 mois</th></tr></thead><tbody>${cpiRows}</tbody></table></div>
@@ -1394,7 +1397,10 @@ function adminData(){
         <p class="src">Arrêtés trimestriels « fixant par pays et par groupe les taux » : un % par zone. Vérification quotidienne du Journal officiel (open data DILA).</p>
         <h3 style="margin:10px 0 0">Part fixe · textes en vigueur</h3>
         <table class="list"><thead><tr><th>En vigueur depuis</th><th class="r">Part fixe</th><th>Textes (Légifrance)</th></tr></thead><tbody>${fixeRows}</tbody></table>
-        <p class="src">Commune à toutes les zones : 50 % du traitement de l’indice brut 244 (formule, grille des indices, barème des traitements). Changement repéré dans le Journal officiel ou par l’API Légifrance.</p></div></div></div>`;
+        <p class="src">Commune à toutes les zones : 50 % du traitement de l’indice brut 244 (formule, grille des indices, barème des traitements). Changement repéré dans le Journal officiel ou par l’API Légifrance.</p></div></div>
+    <h3 style="margin:10px 0 0">Valeurs saisies par l’admin (en place)</h3>
+    ${OV.length?`<div class="tscroll"><table class="list"><thead><tr><th>Donnée</th><th>Zone, devise ou ville</th><th>Mois</th><th class="r">Valeur</th><th>Source indiquée</th></tr></thead><tbody>${[...OV].sort((a,b)=>a.t.localeCompare(b.t)||String(a.z).localeCompare(String(b.z))||b.m.localeCompare(a.m)).map(o=>`<tr><td>${MT[o.t]||o.t}${o.mode?' · '+o.mode.toUpperCase():''} ${tagA}</td><td>${esc(o.t==='fixe'?'Toutes les zones':o.t==='fx'?o.z:o.t==='cpi'?(D.canada[o.z]?.label||o.z):zoneLabel(o.z))}</td><td>${o.t==='geo'?'trimestre du '+d1(o.m):mlabel(o.m)}</td><td class="r num"><strong>${mUnit(o.t,o.v)}</strong></td><td class="small">${esc(o.src||'—')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="small muted" style="margin:4px 0 0">Aucune valeur saisie par l’admin : toutes les valeurs viennent des sources.</p>'}
+    <p class="src">Une valeur saisie remplace celle de la source, sur le site et dans les tableaux ci-dessus (étiquette « saisie admin »). Pour revenir à la source : « Retirer ma saisie » dans « Saisir ou corriger une valeur ».</p></div>`;
 }
 
 V.methodo = ()=>`<section class="view method"><h1>Méthodologie et sources</h1>
@@ -1767,7 +1773,7 @@ document.addEventListener('click',e=>{
     if(inf.source==null&&!confirm('Aucune valeur de source pour ce mois : après le retrait, il restera sans valeur. Retirer quand même ?')) return;
     apiPost('/api/admin/saisie',{t:mf.t,z:k,m:mf.m,mode:st.mode,retirer:true}).then(async r=>{
       if(r.blocked) return blockNow(r.until); if(r.error){ toast('Erreur : '+r.error); return; }
-      st.mInfo={}; await reloadAll();
+      st.mInfo={}; st.ovrList=null; await reloadAll();
       toast(r.value==null?'Saisie retirée : ce mois est maintenant sans valeur.':`Saisie retirée : la valeur de la source (${mUnit(mf.t,r.value)}) reprend sa place.`); }); return; }
   const mt=t.closest('[data-mt]'); if(mt){ st.mf.t=mt.dataset.mt; render(); return; }
   const pm=t.closest('[data-pm]'); if(pm){ st.pm=pm.dataset.pm; render(); return; }
@@ -1849,7 +1855,7 @@ document.addEventListener('submit',e=>{
     const mf=st.mf, src=$('#msrc').value.trim()||'saisie admin';
     apiPost('/api/admin/saisie',{t:mf.t,z:mKey(mf),m:mf.m,mode:st.mode,raw,src}).then(async r=>{
       if(r.blocked) return blockNow(r.until); if(r.error){ toast('Erreur : '+r.error); return; }
-      st.mInfo={}; await reloadAll();
+      st.mInfo={}; st.ovrList=null; await reloadAll();
       toast(r.refused?'Valeur refusée (contrôle '+r.failed+') : rien n’est enregistré, voir l’historique.':`Enregistré : ${mUnit(mf.t,r.value)}, source : ${src}.`); }); return; }
   if(e.target.id==='pform'){ const i=$('#pval'); const v=parseFloat(i.value.replace(',','.')); if(!isFinite(v)){ toast('Indiquez un montant ou une variation.'); return; }
     if(!captchaOk('pcap')){ toast('Cochez la vérification anti-robot.'); return; }
