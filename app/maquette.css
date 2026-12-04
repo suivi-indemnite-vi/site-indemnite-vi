@@ -264,7 +264,7 @@ footer.bot a{color:var(--muted)}
   header.top .wrap{gap:8px;padding-block:8px}
   .brandrow{flex:1 1 0;flex-wrap:nowrap}
   .modname{font-size:.8rem;padding-left:8px}
-  .menubtn{display:inline-grid;place-items:center;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);font-size:1.3rem;cursor:pointer;padding:0}
+  .menubtn{display:inline-flex;align-items:center;gap:4px;min-width:44px;min-height:44px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-soft);color:var(--fg);font-size:1rem;font-weight:700;cursor:pointer;padding:0 12px;white-space:nowrap}
   .menubtn[hidden]{display:none}
   nav.main{display:none;flex-direction:column;flex-wrap:nowrap;width:100%;gap:2px;padding-bottom:6px;max-height:calc(100vh - 80px);overflow-y:auto}
   body.menu-open nav.main:not([hidden]){display:flex}

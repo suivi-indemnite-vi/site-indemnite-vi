@@ -53,7 +53,9 @@ function mobilize(root){
       <dl>${rows.map((r,i)=>{ const c=cell(i,j); if(!c) return ''; const sub=c.classList.contains('sub'); return `<dt${sub?' class="sub"':''}>${lab(i)}</dt><dd class="${c.className}">${c.innerHTML}</dd>`; }).join('')}</dl></details>`).reverse().join('');
     const box=document.createElement('div'); box.className='hcards'; box.innerHTML=cards; (t.closest('.tscroll')||t).after(box); });
 }
-new MutationObserver(()=>mobilize($('#app'))).observe(document.getElementById('app'),{childList:true,subtree:true});
+['app','statusbar'].forEach(id=>{ const el=document.getElementById(id); if(el) new MutationObserver(()=>mobilize(el)).observe(el,{childList:true,subtree:true}); });
+// Bouton ☰ : ajouté s'il manque (page servie par une ancienne version)
+if(!document.getElementById('menuBtn')){ const nav=document.getElementById('modnav'); if(nav) nav.insertAdjacentHTML('beforebegin','<button type="button" class="menubtn" id="menuBtn" aria-controls="modnav" aria-expanded="false" aria-label="Menu" hidden>☰ Menu</button>'); }
 // Passage ordinateur ↔ smartphone (rotation, fenêtre redimensionnée) : on redessine la page
 MOB_Q.addEventListener('change',()=>{ if(typeof render==='function') render(); });
 // Menu ☰
