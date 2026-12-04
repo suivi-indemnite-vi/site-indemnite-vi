@@ -23,7 +23,10 @@ export async function collectBce() {
   log(e, 'info', `${rows.length} cours lus (depuis le ${start})`);
 
   const before = await db.select().from(schema.coursQuotidiens).where(gte(schema.coursQuotidiens.date, `${prevM}-01`));
-  const have = new Set(before.map((r: any) => `${String(r.date).slice(0, 10)}|${r.devise}`));
+  const have = new Set(before.filter((r: any) => r.source === 'BCE').map((r: any) => `${String(r.date).slice(0, 10)}|${r.devise}`));
+  // Cours déjà fournis par Frankfurter : si la BCE se met à publier la devise, son cours remplace celui de Frankfurter
+  const autres = new Set(before.filter((r: any) => r.source !== 'BCE').map((r: any) => `${String(r.date).slice(0, 10)}|${r.devise}`));
+  const repris = new Set<string>();
   const avgBefore = (c: string) => { const v = before.filter((r: any) => r.devise === c && String(r.date).startsWith(curM)).map((r: any) => Number(r.taux)); return v.length ? avg(v) : null; };
 
   let added = 0, refused = 0;
@@ -34,10 +37,12 @@ export async function collectBce() {
     if (!latest[cur] || d > latest[cur].d) latest[cur] = { d, raw, checks: ck };
     if (!allOk(ck)) { refused++; continue; }
     if (have.has(`${d}|${cur}`)) continue;
+    if (autres.has(`${d}|${cur}`)) { await db.update(schema.coursQuotidiens).set({ taux: raw, source: 'BCE' }).where(and(eq(schema.coursQuotidiens.date, d), eq(schema.coursQuotidiens.devise, cur))); repris.add(cur); added++; continue; }
     await db.insert(schema.coursQuotidiens).values({ date: d, devise: cur, taux: raw, source: 'BCE' }); added++;
   }
   log(e, refused ? 'err' : 'info', `Contrôle type et format : ${rows.length - refused}/${rows.length} valeurs conformes${refused ? ` (${refused} refusées, non enregistrées)` : ''}`);
   if (refused) { e.status = 'check'; e.todo = 'Des cours ont été refusés au contrôle : voir le détail des valeurs.'; }
+  if (repris.size) log(e, 'warn', `La BCE publie désormais ${[...repris].sort().join(', ')} : ses cours remplacent ceux de Frankfurter, qui ne sera plus utilisé pour ${repris.size > 1 ? 'ces devises' : 'cette devise'}`);
 
   // Moyenne provisoire du mois en cours, par devise
   const after = await db.select().from(schema.coursQuotidiens).where(gte(schema.coursQuotidiens.date, `${curM}-01`));

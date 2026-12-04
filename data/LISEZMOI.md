@@ -8,7 +8,7 @@ Séparateur `;`, décimales avec un point, encodage UTF-8.
 | `indemnite-part-geo-trimestrielle.csv` | part géographique par zone et par trimestre, 2014 → 2026, modes VIE et VIA, avec statut de fiabilité et texte source (`JORFTEXT…`) | Journal officiel, open data DILA (Licence Ouverte) |
 | `textes-sources-evenements.csv` | chaque valeur lue dans les arrêtés (base en € ou variation en %) | idem |
 | `part-fixe.csv` | part fixe (50 % du traitement de l'indice brut 244), commune à toutes les zones | Légifrance : décret 2000-1159 art. 18, décrets 82-1105 et 85-1148 |
-| `taux-change-mensuel.csv` | taux € → devise, moyenne mensuelle, 146 devises | BCE, sinon Frankfurter |
+| `taux-change-mensuel.csv` | taux € → devise, moyenne mensuelle, 146 devises (données de départ ; ensuite mises à jour chaque jour par la collecte) | BCE, sinon Frankfurter (moyenne des cours quotidiens) |
 | `cout-vie-mensuel.csv` | indice des prix à la consommation (2002 = 100), villes canadiennes | Statistique Canada, tableau 18-10-0004-01 |
 | `pays-devises.csv` | devise de chaque pays | — |
 

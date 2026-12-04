@@ -2,6 +2,9 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.11.0
+- Taux de change : les quelque 110 devises que la BCE ne publie pas (afghani, franc CFA, rial…) sont désormais mises à jour automatiquement chaque jour à partir de Frankfurter (moyenne mensuelle des cours quotidiens, revérifiée sur 3 mois) ; la BCE reste prioritaire
+
 ### Version 1.10.1
 - Espace admin : suppression de lignes de l’historique des modifications, une par une ou toutes les lignes affichées (les valeurs enregistrées ne changent pas)
 

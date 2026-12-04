@@ -285,6 +285,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.11.0', d:'', items:['Taux de change : les quelque 110 devises que la BCE ne publie pas (afghani, franc CFA, rial…) sont désormais mises à jour automatiquement chaque jour à partir de Frankfurter (moyenne mensuelle des cours quotidiens, revérifiée sur 3 mois) ; la BCE reste prioritaire']},
   {v:'1.10.1', d:'', items:['Espace admin : suppression de lignes de l’historique des modifications, une par une ou toutes les lignes affichées (les valeurs enregistrées ne changent pas)']},
   {v:'1.10.0', d:'', items:['Affichage optimisé pour les smartphones (iOS et Android, écran vertical) : menu compact ☰, tableaux présentés en fiches, historique mois par mois en fiches à déplier, grille avec détails à déplier, comparaison entre pays avec la liste avant la carte, graphiques plus hauts et valeurs au toucher, boutons et champs adaptés au doigt avec clavier numérique, espace admin compris ; mêmes informations qu’à l’ordinateur']},
   {v:'1.9.11', d:'', items:['Espace admin : heures du journal et de l’historique affichées à l’heure de Montréal ; journal des requêtes regroupé par passage (couleur, P1/P2), légende réécrite et détail de chaque requête, heure de dépôt des fichiers du Journal officiel', 'Espace admin : saisie manuelle des taux de change et de l’indice du coût de la vie, bouton pour retirer une saisie, étiquette « saisie admin » dans les données collectées ; bouton « Rétablir » retiré', 'Journal des requêtes et historique des modifications conservés 160 jours (durée indiquée dans l’espace admin)']},
@@ -1061,7 +1062,7 @@ function adminProposals(){
 const hKey=(t,z,m)=>t==='fixe'?`fixe|TOUTES|${m}`:t==='fx'||t==='cpi'?`${t}|${z}|${m}`:`geo|${z}|${quarterStart(m)}`;
 const nowStr=()=>{ const d=new Date(), p=n=>String(n).padStart(2,'0'); return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 /* Contrôle du type et du format de chaque valeur, avant tout enregistrement */
-const CHK_RULE={fx:{dec:6,min:0,max:1e6,per:'jour (AAAA-MM-JJ)'},cpi:{dec:1,min:50,max:500,per:'mois (AAAA-MM)'},geo:{dec:2,min:-50,max:50,per:'date d’effet (AAAA-MM-01)'},geoEur:{dec:2,min:0,max:20000,per:'mois (AAAA-MM)'},fixe:{dec:2,min:500,max:1500,per:'mois (AAAA-MM)'}};
+const CHK_RULE={fx:{dec:6,min:0,max:1e8,per:'jour (AAAA-MM-JJ)'},cpi:{dec:1,min:50,max:500,per:'mois (AAAA-MM)'},geo:{dec:2,min:-50,max:50,per:'date d’effet (AAAA-MM-01)'},geoEur:{dec:2,min:0,max:20000,per:'mois (AAAA-MM)'},fixe:{dec:2,min:500,max:1500,per:'mois (AAAA-MM)'}};
 function checkVal(type,raw,perGot,perOk){
   const R=CHK_RULE[type], s=String(raw), isNum=/^-?\d+(\.\d+)?$/.test(s), dec=(s.split('.')[1]||'').length, n=Number(s);
   return [
@@ -1078,7 +1079,7 @@ function histDelete(list){ const ids=list.map(x=>x.id).filter(Boolean); if(!ids.
 function adminHistory(){
   initHist();
   const hf=st.hf||{}, N=hf.n||'30';
-  const ORIG={jo:'Import Journal officiel',bce:'Collecte BCE',statcan:'Statistique Canada',val:'Validation (communauté)',unval:'Dévalidation',man:'Saisie admin',rest:'Rétablissement',retrait:'Retrait de la saisie'};
+  const ORIG={jo:'Import Journal officiel',bce:'Collecte BCE',frankfurter:'Collecte Frankfurter',statcan:'Statistique Canada',val:'Validation (communauté)',unval:'Dévalidation',man:'Saisie admin',rest:'Rétablissement',retrait:'Retrait de la saisie'};
   const TL={geo:'Part géographique',fixe:'Part fixe',fx:'Taux de change',cpi:'Indice du coût de la vie'};
   const zLab=(t,z)=>z==='TOUTES'?'Toutes les zones':t==='fx'?z:zoneLabel(z), uniq=a=>[...new Set(a)];
   const sel=(id,label,opts,v,all='Tous')=>`<div class="field"><label for="${id}">${label}</label><select id="${id}">${all?`<option value="">${all}</option>`:''}${opts.map(([val,lab])=>`<option value="${esc(val)}" ${v===val?'selected':''}>${esc(lab)}</option>`).join('')}</select></div>`;
@@ -1097,7 +1098,7 @@ function adminHistory(){
       <td class="r num">${h.old==null&&h.prev!=null?'<span class="small muted">nouveau mois</span>':val(h,h.old)}</td><td class="r num"><strong>${ko?'<span class="down">'+esc(h.raw||'—')+'</span>':val(h,h.nw)}</strong></td>
       <td class="r num">${d==null?'—':(d>=0?'+':'')+fmt(d,h.dec||2)+(h.t==='geo'||h.t==='fixe'?' €':'')+'<br><span class="small muted">'+pct(h.nw/base-1)+(h.old==null&&h.prev!=null?' / mois préc.':'')+'</span>'}</td>
       <td>${c?`<button class="chkbtn ${ko?'down':'up'}" type="button" data-hchk="${h.i}" aria-expanded="${!!hd[h.i]}">${ko?'✗ refusée':'✓ conforme'} <span class="small">${hd[h.i]?'▾':'▸'}</span></button><br><span class="small ${ko?'down':'muted'}">${ko?esc(c.filter(x=>!x.ok).map(x=>x.c).join(', '))+' · non enregistrée':'enregistrée'}</span>`:'<span class="small muted">—</span>'}</td>
-      <td><span class="pill ${h.orig==='jo'||h.orig==='bce'||h.orig==='statcan'?'ok':h.orig==='man'||h.orig==='rest'||h.orig==='retrait'?'mid':''}">${ORIG[h.orig]}</span></td>
+      <td><span class="pill ${h.orig==='jo'||h.orig==='bce'||h.orig==='frankfurter'||h.orig==='statcan'?'ok':h.orig==='man'||h.orig==='rest'||h.orig==='retrait'?'mid':''}">${ORIG[h.orig]}</span></td>
       <td class="small">${h.src||'—'}</td><td><button class="btn ghost small" type="button" data-hdel="${h.i}" title="Supprimer cette ligne de l’historique (la valeur elle-même ne change pas)">Supprimer</button></td></tr>${c&&hd[h.i]?`<tr class="apidet"><td colspan="9"><div class="apibox">
         <div class="small"><strong>Valeur contrôlée</strong> : <code>${esc(h.raw||h.chkOn||String(h.nw))}</code>${h.chkOn&&h.raw==null?'':''} · ${ko?'<strong class="down">refusée : rien n’a été enregistré, la valeur précédente reste en place</strong>':'<span class="up">conforme : enregistrée</span>'}</div>
         <table class="list chktab"><thead><tr><th>Contrôle</th><th>Attendu</th><th>Reçu</th><th>Résultat</th></tr></thead><tbody>${c.map(x=>`<tr${x.ok?'':' class="apifail"'}><td><strong>${esc(x.c)}</strong></td><td>${esc(x.exp)}</td><td><code>${esc(x.got)}</code></td><td class="${x.ok?'up':'down'}">${x.ok?'✓ OK':'✗ Échec'}</td></tr>`).join('')}</tbody></table></div></td></tr>`:''}`; }).join('');
@@ -1213,8 +1214,9 @@ function importLog(){
   // dernier passage d'une source : ses requêtes les plus récentes, à moins de 30 min les unes des autres
   const runOf=src=>{ const l=E.filter(e=>e.src.startsWith(src)); return l.length?l.filter(e=>T(l[0].at)-T(e.at)<=30*60e3):[]; };
   const L=[];
-  const bce=E.find(e=>e.type==='fx'&&e.values.length), ipc=E.find(e=>e.type==='cpi'&&e.values.length);
+  const bce=E.find(e=>e.src==='BCE'&&e.values.length), frk=E.find(e=>e.src==='Frankfurter'&&e.values.length), ipc=E.find(e=>e.type==='cpi'&&e.values.length);
   if(bce) L.push(`${atFr(bce.at)} — BCE : ${bce.values.length} devises, dernier cours du ${dfr(bce.concerne)}`);
+  if(frk) L.push(`${atFr(frk.at)} — Frankfurter : ${frk.values.length} devises (celles que la BCE ne publie pas), dernier cours du ${dfr(frk.concerne)}`);
   if(ipc){ const v=ipc.values.slice().sort((a,b)=>String(b.per||'').localeCompare(String(a.per||'')))[0]; L.push(`${atFr(ipc.at)} — Statistique Canada : ${esc(v.label)} = ${fmt(v.v,1)}`); }
   const jo=runOf('Journal officiel'), files=jo.filter(e=>e.title.startsWith('Fichier')).sort((a,b)=>(a.concerne||'').localeCompare(b.concerne||''));
   if(jo.length){ const bad=jo.find(e=>e.status==='fail');
@@ -1262,6 +1264,7 @@ function adminApiLog(){
     <details class="small muted" style="margin-top:6px"><summary style="cursor:pointer">Que fait chaque requête ? (par type de donnée)</summary>
       <div style="margin-top:6px;display:grid;gap:8px">
         <div><strong>Taux de change (BCE) · 1 requête</strong><br><em>Cours de référence quotidiens</em> : une seule requête à la Banque centrale européenne, qui renvoie le dernier cours de chaque devise face à l’euro (29 devises, donc autant de lignes « valeur enregistrée »).</div>
+        <div><strong>Taux de change (Frankfurter) · 1 requête</strong><br><em>Cours quotidiens (banques centrales)</em> : une seule requête à l’API Frankfurter (api.frankfurter.dev) pour toutes les devises que la BCE ne publie pas (environ 110 : afghani, franc CFA, rial…). Elle redemande les cours du mois en cours et des 3 mois précédents : un cours corrigé par Frankfurter met à jour la moyenne du mois concerné (ligne dans l’historique). Une ligne « valeur enregistrée » par devise, avec la moyenne provisoire du mois. La BCE reste prioritaire : une devise qu’elle publie n’est jamais demandée à Frankfurter.</div>
         <div><strong>Coût de la vie (Statistique Canada) · 1 requête par ville</strong><br><em>Indice des prix à la consommation</em> : une requête qui demande les 3 derniers mois publiés de l’indice. Elle renvoie 3 valeurs (lignes « valeur 1/3 à 3/3 », du mois le plus récent au plus ancien).</div>
         <div><strong>Part géographique (Journal officiel) · de 1 à 11 requêtes</strong><br>1. <em>Liste des fichiers du Journal officiel</em> : toujours la première, elle recense les fichiers quotidiens publiés.<br>2. <em>Fichier du Journal officiel du jour J</em> : un fichier par jour, téléchargé et lu pour y chercher un arrêté qui modifie la part géographique. Un fichier déjà lu avec succès n’est jamais relu : une collecte normale en lit 1 à 3, et un import lancé juste après n’en lit aucun (le passage ne compte alors que la liste).</div>
         <div><strong>Part fixe (Légifrance) · 5 requêtes</strong><br>1. <em>Jeton d’accès OAuth</em> : demande d’une clé temporaire à PISTE à partir des identifiants du site.<br>2. <em>Décret 2000-1159, art. 18 (formule)</em> : texte qui définit la formule (la moitié du traitement annuel divisé par 12).<br>3. <em>Grille des indices (barème A)</em> : table qui convertit l’indice brut en indice majoré.<br>4. <em>Barème des traitements (barème B)</em> : table qui convertit l’indice majoré en traitement annuel brut.<br>5. <em>Calcul de la part fixe</em> : rien n’est envoyé, le site refait le calcul en local à partir des 3 textes ; « Rien de nouveau » si le montant est identique, sinon modification.</div>
@@ -1422,14 +1425,14 @@ function adminData(){
   const LF=id=>`https://www.legifrance.gouv.fr/jorf/id/${id}`;
   return `<div class="panel"><h2>Données collectées (stockées, visibles par l'admin seulement)</h2>
     <ul class="small muted" style="margin:0;padding-left:18px;display:grid;gap:2px">
-      <li><strong>Taux de change</strong> : chaque jour ouvré, la tâche ne demande que le <strong>cours du jour</strong> de chaque devise et l'ajoute à la base ; la moyenne du mois en cours est recalculée à partir des cours déjà stockés (aucune requête pour les jours précédents).</li>
+      <li><strong>Taux de change</strong> : chaque jour, la tâche demande à la <strong>BCE</strong> le cours du jour de ses devises, et à <strong>Frankfurter</strong> les cours des autres devises (mois en cours et 3 mois précédents, pour suivre ses corrections) ; la moyenne de chaque mois est calculée à partir des cours stockés. La BCE est prioritaire : si elle publie une nouvelle devise, ses cours remplacent ceux de Frankfurter.</li>
       <li><strong>Indice du coût de la vie et arrêtés</strong> : publiés une fois par mois / trimestre ; la tâche vérifie chaque jour si une nouvelle valeur existe et la stocke dès sa parution.</li>
       <li>Les visiteurs ne voient que les moyennes mensuelles ; l'historique jour par jour reste ici.</li></ul>
     <div class="grid2">
       <div><div class="phead" style="justify-content:space-between"><h3 style="margin:0">Cours quotidiens · ${mlabel(H.prov.month)}</h3><select id="admCur" aria-label="Devise">${curs.map(c=>`<option ${c===cur?'selected':''}>${c}</option>`).join('')}</select></div>
         <div class="tscroll" style="max-height:300px;overflow-y:auto"><table class="list"><thead><tr><th>Jour</th><th class="r">1 € = ${cur}</th><th class="r">Moyenne du mois<br><span class="small muted" style="font-weight:400">depuis le 01/${H.prov.month.slice(5)}</span></th><th class="r">Base</th></tr></thead><tbody>${fxRows}</tbody></table></div>
         ${(()=>{ const o=ovAt('fx',cur,H.prov.month); return o?`<p class="small" style="margin:6px 0 0">Moyenne retenue pour ${mlabel(H.prov.month)} : <strong class="num">${mUnit('fx',o.v)}</strong> ${tagA} <span class="muted">(remplace la moyenne des cours ci-dessus)</span></p>`:''; })()}
-        <p class="src">Source : BCE, cours de référence quotidiens (${curs.length} devises ; les autres via Frankfurter). Pas de cours le week-end ni les jours fériés TARGET.</p></div>
+        <p class="src">Source pour ${esc(cur)} : ${cur==='CAD'||H.fxSrc[cur]==='BCE'?'BCE, cours de référence quotidiens (pas de cours le week-end ni les jours fériés TARGET)':'Frankfurter (api.frankfurter.dev), cours quotidiens calculés à partir de plusieurs banques centrales'}. ${curs.length} devises suivies : celles de la BCE, les autres via Frankfurter.</p></div>
       <div><div class="phead" style="justify-content:space-between"><h3 style="margin:0">Indice du coût de la vie · Montréal</h3><select id="admCpiN" aria-label="Nombre de mois">${[['4','4 derniers mois'],['12','12 derniers mois'],['24','24 derniers mois'],['all','Tout ('+cpiAll.length+' mois)']].map(([v,l])=>`<option value="${v}" ${cpiN===v?'selected':''}>${l}</option>`).join('')}</select></div>
         <div class="tscroll" style="max-height:300px;overflow-y:auto"><table class="list"><thead><tr><th>Mois</th><th class="r">Indice<br><span class="small muted" style="font-weight:400">2002 = 100</span></th><th class="r">Sur 1 mois</th><th class="r">Sur 12 mois</th></tr></thead><tbody>${cpiRows}</tbody></table></div>
         <p class="src">Source : Statistique Canada, tableau 18-10-0004-01 (Montréal seulement pour l’instant).</p>

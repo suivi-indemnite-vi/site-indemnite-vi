@@ -38,4 +38,7 @@ describe('contrôle du type et du format', () => {
   it('refuse 3 décimales pour un montant', () => { expect(allOk(checkVal('geoEur', '1889.735', '2026-10', true))).toBe(false); });
   it('accepte un cours BCE', () => { expect(allOk(checkVal('fx', '1.5707', '2026-11-24', true))).toBe(true); });
   it('refuse un texte', () => { expect(allOk(checkVal('cpi', 'NaN', '2026-10', true))).toBe(false); });
+  it('accepte un cours Frankfurter très élevé (rial iranien)', () => { expect(allOk(checkVal('fx', '2142389', '2026-12-03', true))).toBe(true); });
+  it('accepte un cours Frankfurter à 5 décimales (dinar koweïtien)', () => { expect(allOk(checkVal('fx', '0.33754', '2026-12-03', true))).toBe(true); });
+  it('refuse un cours nul ou négatif', () => { expect(allOk(checkVal('fx', '0', '2026-12-03', true))).toBe(false); expect(allOk(checkVal('fx', '-1.2', '2026-12-03', true))).toBe(false); });
 });

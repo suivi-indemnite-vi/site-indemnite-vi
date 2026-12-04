@@ -6,6 +6,7 @@ import { lt } from 'drizzle-orm';
 import { migrate } from '../lib/db/migrate';
 import { getDb, schema } from '../lib/db';
 import { collectBce } from '../lib/collect/bce';
+import { collectFrankfurter } from '../lib/collect/frankfurter';
 import { collectStatcan } from '../lib/collect/statcan';
 import { collectJo } from '../lib/collect/jo';
 import { collectLegifrance } from '../lib/collect/legifrance';
@@ -18,7 +19,7 @@ const CONSERVATION_JOURNAL_JOURS = 160;
 async function main() {
   try { process.loadEnvFile('.env'); } catch { /* sur le serveur, la configuration vient de l'environnement du conteneur */ }
   await migrate();
-  const steps: [string, () => Promise<unknown>][] = [['BCE', collectBce], ['Statistique Canada', collectStatcan], ['Journal officiel', collectJo], ['Légifrance', collectLegifrance]];
+  const steps: [string, () => Promise<unknown>][] = [['BCE', collectBce], ['Frankfurter', collectFrankfurter], ['Statistique Canada', collectStatcan], ['Journal officiel', collectJo], ['Légifrance', collectLegifrance]];
   for (const [name, fn] of steps) {
     try { await fn(); console.log(`${name} : terminé`); }
     catch (e) { console.error(`${name} : erreur inattendue`, e); }

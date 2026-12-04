@@ -3,7 +3,7 @@
 Infos publiques sur les volontaires internationaux (VIE / VIA).
 
 Site public et gratuit qui aide les volontaires internationaux à suivre leur indemnité et leur pouvoir d'achat, à
-partir de **données publiques uniquement** (Journal officiel, Légifrance, BCE, Statistique Canada).
+partir de **données publiques uniquement** (Journal officiel, Légifrance, BCE, Frankfurter, Statistique Canada).
 
 - Aucune donnée inventée : une valeur absente reste vide, avec sa raison.
 - Aucune donnée personnelle dans ce dépôt (documents et secrets refusés par `.githooks/pre-commit` et par les tests).
@@ -74,7 +74,14 @@ Guide pas à pas : [docs/installation.md](docs/installation.md).
 | **GitHub** | oui | héberger le code ; les tests automatiques fabriquent les images publiées sur `ghcr.io` | — |
 | **API Légifrance (PISTE)** | non (recommandé) | recalcul quotidien de la part fixe ; sans lui, la dernière valeur connue reste utilisée | [docs/configuration-piste.md](docs/configuration-piste.md) |
 
-Les sources BCE, Statistique Canada et Journal officiel (open data DILA) sont publiques et **sans compte**.
+Les sources BCE, Frankfurter, Statistique Canada et Journal officiel (open data DILA) sont publiques et **sans compte**.
+
+**Taux de change** : la BCE (cours de référence quotidiens, une trentaine de devises) est prioritaire. Les autres devises
+(environ 110 : afghani, franc CFA, rial…) viennent de l'API publique [Frankfurter](https://frankfurter.dev)
+(`https://api.frankfurter.dev/v2/rates?base=EUR&quotes=…&from=…`, sans clé ni quota), qui calcule un cours quotidien à partir
+de plusieurs banques centrales. Le site stocke les cours quotidiens et calcule lui-même la moyenne de chaque mois ; les cours
+du mois en cours et des 3 mois précédents sont redemandés à chaque passage pour suivre les corrections de Frankfurter
+(`lib/collect/frankfurter.ts`). Une devise que la BCE se met à publier est reprise par la BCE automatiquement.
 
 ---
 
@@ -117,7 +124,7 @@ Le fichier `.env` et le dossier `.data/` ne sont jamais envoyés sur GitHub.
 | `npm test` | tests automatiques |
 | `npm run typecheck` | contrôle des types (TypeScript) |
 | `npm run db:seed` | (re)charge les données publiques de départ |
-| `npm run collecte` | un passage de collecte : BCE, Statistique Canada, Journal officiel, Légifrance |
+| `npm run collecte` | un passage de collecte : BCE, Frankfurter, Statistique Canada, Journal officiel, Légifrance |
 | `npm run verifier:piste` | vérifie les identifiants de l'API Légifrance |
 
 ### Sur le serveur
@@ -142,7 +149,7 @@ Tâches automatiques, lançables aussi à la main :
 |---|---|---|
 | `sudo /usr/local/lib/mettre-a-jour.sh` | installe la dernière version publiée | chaque nuit, 05 h 17 UTC |
 | `sudo /usr/local/lib/sauvegarder.sh` | sauvegarde de la base, gardée sur le serveur (7 copies) | chaque nuit, 03 h 47 UTC |
-| `sudo /usr/local/lib/collecte.sh` | collecte des données (BCE, Statistique Canada, Journal officiel, Légifrance), site et aperçu | chaque jour, 16 h 37 UTC |
+| `sudo /usr/local/lib/collecte.sh` | collecte des données (BCE, Frankfurter, Statistique Canada, Journal officiel, Légifrance), site et aperçu | chaque jour, 16 h 37 UTC |
 | `sudo /usr/local/lib/apercu.sh` | met à jour l'aperçu si une version « en préparation » est disponible | toutes les 5 minutes |
 
 Autres opérations automatiques : le **ménage** accompagne la collecte quotidienne (messages de contact effacés après 60 jours, propositions
@@ -240,6 +247,9 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.11.0
+- Taux de change : les quelque 110 devises que la BCE ne publie pas (afghani, franc CFA, rial…) sont désormais mises à jour automatiquement chaque jour à partir de Frankfurter (moyenne mensuelle des cours quotidiens, revérifiée sur 3 mois) ; la BCE reste prioritaire
+
 ### Version 1.10.1
 - Espace admin : suppression de lignes de l’historique des modifications, une par une ou toutes les lignes affichées (les valeurs enregistrées ne changent pas)
 
@@ -253,9 +263,6 @@ Deux branches seulement :
 
 ### Version 1.9.10
 - Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt
-
-### Version 1.9.9
-- Maintenance : outils de construction et de tests du site mis à jour (avertissements GitHub sur Node.js 20 supprimés)
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { guardAdmin, sameOrigin } from '@/lib/admin-api';
 import { avecAuteur } from '@/lib/collect/core';
 import { collectBce } from '@/lib/collect/bce';
+import { collectFrankfurter } from '@/lib/collect/frankfurter';
 import { collectStatcan } from '@/lib/collect/statcan';
 import { collectJo } from '@/lib/collect/jo';
 import { collectLegifrance } from '@/lib/collect/legifrance';
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic';
 const Body = z.object({ quoi: z.enum(['jo', 'eco']) });
 const ETAPES = {
   jo: [['Journal officiel', collectJo], ['Légifrance', collectLegifrance]],
-  eco: [['BCE', collectBce], ['Statistique Canada', collectStatcan]],
+  eco: [['BCE', collectBce], ['Frankfurter', collectFrankfurter], ['Statistique Canada', collectStatcan]],
 } as const;
 let enCours = false;   // un seul import à la fois
 
