@@ -2,6 +2,9 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.10.1
+- Espace admin : suppression de lignes de l’historique des modifications, une par une ou toutes les lignes affichées (les valeurs enregistrées ne changent pas)
+
 ### Version 1.10.0
 - Affichage optimisé pour les smartphones (iOS et Android, écran vertical) : menu compact ☰, tableaux présentés en fiches, historique mois par mois en fiches à déplier, grille avec détails à déplier, comparaison entre pays avec la liste avant la carte, graphiques plus hauts et valeurs au toucher, boutons et champs adaptés au doigt avec clavier numérique, espace admin compris ; mêmes informations qu’à l’ordinateur
 

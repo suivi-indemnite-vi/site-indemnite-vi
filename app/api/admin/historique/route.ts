@@ -1,6 +1,7 @@
-import { desc } from 'drizzle-orm';
+import { desc, inArray } from 'drizzle-orm';
+import { z } from 'zod';
 import { getDb, schema } from '@/lib/db';
-import { guardAdmin } from '@/lib/admin-api';
+import { guardAdmin, sameOrigin } from '@/lib/admin-api';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +13,7 @@ const atFr = (d: Date) => {
   return `${g.day}/${g.month}/${g.year} ${g.hour}:${g.minute}`;
 };
 
-/** Historique des modifications (ajout seul), au format attendu par l'interface admin */
+/** Historique des modifications, au format attendu par l'interface admin */
 export async function GET(req: Request) {
   const g = await guardAdmin(req); if (g) return g;
   const db = await getDb() as any;
@@ -29,4 +30,15 @@ export async function GET(req: Request) {
     };
   });
   return Response.json(hist);
+}
+
+/** Suppression de lignes de l'historique (les valeurs enregistrées ne changent pas) */
+export async function DELETE(req: Request) {
+  if (!sameOrigin(req)) return Response.json({ error: 'origine refusée' }, { status: 403 });
+  const g = await guardAdmin(req); if (g) return g;
+  const p = z.object({ ids: z.array(z.number().int().positive()).min(1).max(5000) }).safeParse(await req.json().catch(() => null));
+  if (!p.success) return Response.json({ error: 'requête invalide' }, { status: 400 });
+  const db = await getDb() as any;
+  const del = await db.delete(schema.historique).where(inArray(schema.historique.id, p.data.ids)).returning({ id: schema.historique.id });
+  return Response.json({ ok: true, n: del.length });
 }

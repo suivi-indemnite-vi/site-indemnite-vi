@@ -285,6 +285,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.10.1', d:'', items:['Espace admin : suppression de lignes de l’historique des modifications, une par une ou toutes les lignes affichées (les valeurs enregistrées ne changent pas)']},
   {v:'1.10.0', d:'', items:['Affichage optimisé pour les smartphones (iOS et Android, écran vertical) : menu compact ☰, tableaux présentés en fiches, historique mois par mois en fiches à déplier, grille avec détails à déplier, comparaison entre pays avec la liste avant la carte, graphiques plus hauts et valeurs au toucher, boutons et champs adaptés au doigt avec clavier numérique, espace admin compris ; mêmes informations qu’à l’ordinateur']},
   {v:'1.9.11', d:'', items:['Espace admin : heures du journal et de l’historique affichées à l’heure de Montréal ; journal des requêtes regroupé par passage (couleur, P1/P2), légende réécrite et détail de chaque requête, heure de dépôt des fichiers du Journal officiel', 'Espace admin : saisie manuelle des taux de change et de l’indice du coût de la vie, bouton pour retirer une saisie, étiquette « saisie admin » dans les données collectées ; bouton « Rétablir » retiré', 'Journal des requêtes et historique des modifications conservés 160 jours (durée indiquée dans l’espace admin)']},
   {v:'1.9.10', d:'', items:['Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt']},
@@ -1072,6 +1073,8 @@ function checkVal(type,raw,perGot,perOk){
 const hSortKey=a=>{ const m=/^(\d\d)\/(\d\d)\/(\d{4})(?: (\d\d:\d\d))?/.exec(a)||[]; return (m[3]||'')+(m[2]||'')+(m[1]||'')+(m[4]||'00:00'); };
 function initHist(){ if(!st.hist) st.hist=[]; st.ovr=st.ovr||{}; }   // l'historique vient du serveur (/api/admin/historique)
 function histAdd(e){ initHist(); st.hist.unshift({at:atFr(new Date().toISOString()), who:'admin', ...e}); }
+// Suppression de lignes de l'historique (la valeur elle-même ne change pas)
+function histDelete(list){ const ids=list.map(x=>x.id).filter(Boolean); if(!ids.length) return; postJson('/api/admin/historique',{ids},'DELETE').then(async r=>{ if(r.blocked) return blockNow(r.until); if(!r.ok){ toast(r.error||'Suppression impossible.'); return; } st.hDet={}; await loadAdmin(); toast(`${r.n} ligne(s) supprimée(s) de l’historique.`); render(); }).catch(()=>toast('Suppression impossible : pas de réponse du serveur.')); }
 function adminHistory(){
   initHist();
   const hf=st.hf||{}, N=hf.n||'30';
@@ -1083,7 +1086,7 @@ function adminHistory(){
   const isKo=h=>{ const c=chkOf(h); return !!(c&&c.some(x=>!x.ok)); };
   const all=st.hist.map((h,i)=>({...h,i}));
   const shown=all.filter(h=>(!hf.t||h.t===hf.t)&&(!hf.z||h.z===hf.z)&&(!hf.o||h.orig===hf.o)&&(!hf.c||(hf.c==='ko')===isKo(h)));
-  const lim=N==='all'?shown.length:+N, nKo=all.filter(isKo).length;
+  const lim=N==='all'?shown.length:+N, nKo=all.filter(isKo).length; st.hShown=shown.slice(0,lim).map(h=>st.hist[h.i]);
   const val=(h,v)=>v==null?'<span class="muted">aucune</span>':fmt(v,h.dec||2)+(h.t==='geo'||h.t==='fixe'?' €':'');
   const what=h=>h.t==='geo'||h.t==='fixe'?`valable à partir du ${d1(h.t==='fixe'?h.m:quarterStart(h.m))}`:h.t==='fx'?`${h.m===CURRENT_MONTH?'moyenne provisoire':'moyenne'} de ${mlabel(h.m)}`:`indice de ${mlabel(h.m)}`;
   const hd=st.hDet||(st.hDet={});
@@ -1095,7 +1098,7 @@ function adminHistory(){
       <td class="r num">${d==null?'—':(d>=0?'+':'')+fmt(d,h.dec||2)+(h.t==='geo'||h.t==='fixe'?' €':'')+'<br><span class="small muted">'+pct(h.nw/base-1)+(h.old==null&&h.prev!=null?' / mois préc.':'')+'</span>'}</td>
       <td>${c?`<button class="chkbtn ${ko?'down':'up'}" type="button" data-hchk="${h.i}" aria-expanded="${!!hd[h.i]}">${ko?'✗ refusée':'✓ conforme'} <span class="small">${hd[h.i]?'▾':'▸'}</span></button><br><span class="small ${ko?'down':'muted'}">${ko?esc(c.filter(x=>!x.ok).map(x=>x.c).join(', '))+' · non enregistrée':'enregistrée'}</span>`:'<span class="small muted">—</span>'}</td>
       <td><span class="pill ${h.orig==='jo'||h.orig==='bce'||h.orig==='statcan'?'ok':h.orig==='man'||h.orig==='rest'||h.orig==='retrait'?'mid':''}">${ORIG[h.orig]}</span></td>
-      <td class="small">${h.src||'—'}</td></tr>${c&&hd[h.i]?`<tr class="apidet"><td colspan="8"><div class="apibox">
+      <td class="small">${h.src||'—'}</td><td><button class="btn ghost small" type="button" data-hdel="${h.i}" title="Supprimer cette ligne de l’historique (la valeur elle-même ne change pas)">Supprimer</button></td></tr>${c&&hd[h.i]?`<tr class="apidet"><td colspan="9"><div class="apibox">
         <div class="small"><strong>Valeur contrôlée</strong> : <code>${esc(h.raw||h.chkOn||String(h.nw))}</code>${h.chkOn&&h.raw==null?'':''} · ${ko?'<strong class="down">refusée : rien n’a été enregistré, la valeur précédente reste en place</strong>':'<span class="up">conforme : enregistrée</span>'}</div>
         <table class="list chktab"><thead><tr><th>Contrôle</th><th>Attendu</th><th>Reçu</th><th>Résultat</th></tr></thead><tbody>${c.map(x=>`<tr${x.ok?'':' class="apifail"'}><td><strong>${esc(x.c)}</strong></td><td>${esc(x.exp)}</td><td><code>${esc(x.got)}</code></td><td class="${x.ok?'up':'down'}">${x.ok?'✓ OK':'✗ Échec'}</td></tr>`).join('')}</tbody></table></div></td></tr>`:''}`; }).join('');
   return `<div class="panel"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">Historique des modifications</h2>${nKo?`<span class="pill bad">${nKo} valeur${nKo>1?'s':''} refusée${nKo>1?'s':''}</span>`:''}</div>
@@ -1106,9 +1109,10 @@ function adminHistory(){
       ${sel('hfChk','Contrôle type / format',[['ok','✓ Conforme (enregistrée)'],['ko','✗ Refusée (non enregistrée)']],hf.c)}
       ${sel('hfN','Afficher',[['30','30 dernières'],['100','100 dernières'],['all','Toutes ('+shown.length+')']],N,'')}</div>
     <ul class="small muted" style="margin:0;padding-left:18px"><li>Chaque nouvelle valeur (indemnité, taux de change, indice des prix) est contrôlée avant d’être enregistrée : type, format, plage, date. Cliquer sur « ✓ conforme » ou « ✗ refusée » pour voir le détail des 4 contrôles.</li><li><strong class="down">En rouge</strong> : valeur refusée, non enregistrée (la valeur précédente reste en place).</li><li>Pour corriger une valeur : « Saisir ou corriger une valeur » ci-dessus (une nouvelle ligne s’ajoute ici). Heures de Montréal.</li><li><strong>Conservation : 160 jours.</strong> Les lignes plus anciennes sont effacées chaque jour, après la récupération des données ; les valeurs elles-mêmes restent sur le site.</li></ul>
-    <div class="tscroll"><table class="list atab"><thead><tr><th>Date · auteur</th><th>Valeur modifiée</th><th class="r">Avant</th><th class="r">Après</th><th class="r">Écart</th><th>Contrôle</th><th>Origine</th><th>Source</th></tr></thead>
-    <tbody>${rows||'<tr><td colspan="8" class="muted">Aucune modification pour ces filtres.</td></tr>'}</tbody></table></div>
-    <p class="small muted" style="margin:0">${Math.min(lim,shown.length)} ligne(s) affichée(s) sur ${shown.length}.</p></div>`;
+    <div class="tscroll"><table class="list atab"><thead><tr><th>Date · auteur</th><th>Valeur modifiée</th><th class="r">Avant</th><th class="r">Après</th><th class="r">Écart</th><th>Contrôle</th><th>Origine</th><th>Source</th><th>Action</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="9" class="muted">Aucune modification pour ces filtres.</td></tr>'}</tbody></table></div>
+    <div class="toolbar" style="margin:0;align-items:center;justify-content:space-between"><p class="small muted" style="margin:0">${Math.min(lim,shown.length)} ligne(s) affichée(s) sur ${shown.length}. « Supprimer » retire seulement la ligne de l’historique : la valeur enregistrée sur le site ne change pas.</p>
+      ${Math.min(lim,shown.length)>1?`<button class="btn ghost" type="button" id="hdelAll" data-n="${Math.min(lim,shown.length)}">Supprimer les ${Math.min(lim,shown.length)} lignes affichées</button>`:''}</div></div>`;
 }
 /* Admin : saisir ou corriger une valeur (part géographique d'une zone, ou part fixe), avec la valeur existante et sa source */
 const MT={geo:'Part géographique',fixe:'Part fixe',fx:'Taux de change',cpi:'Indice du coût de la vie'};
@@ -1817,6 +1821,8 @@ document.addEventListener('click',e=>{
   const pm=t.closest('[data-pm]'); if(pm){ st.pm=pm.dataset.pm; render(); return; }
   const pt=t.closest('[data-pt]'); if(pt){ st.ptype=pt.dataset.pt; render(); return; }
   if(t.closest('#msgReload')){ loadMsgs(true); render(); return; }
+  const hdl=t.closest('[data-hdel]'); if(hdl){ const x=st.hist[+hdl.dataset.hdel]; if(!x||!confirm('Supprimer définitivement cette ligne de l’historique ? La valeur enregistrée sur le site ne change pas.')) return; histDelete([x]); return; }
+  if(t.closest('#hdelAll')){ const l=(st.hShown||[]).slice(); if(!l.length||!confirm(`Supprimer définitivement les ${l.length} lignes affichées de l’historique ? Les valeurs enregistrées sur le site ne changent pas.`)) return; histDelete(l); return; }
   const dm=t.closest('[data-delmsg]'); if(dm){ if(!confirm('Supprimer définitivement ce message ?')) return;
     postJson('/api/admin/messages',{id:+dm.dataset.delmsg},'DELETE').then(r=>{ toast(r.ok?'Message supprimé.':(r.error||'Suppression impossible.')); loadMsgs(true); render(); }).catch(()=>toast('Suppression impossible.')); return; }
   const vb=t.closest('[data-up],[data-down]'); if(vb){ const up=vb.dataset.up!=null, p=st.proposals[+(up?vb.dataset.up:vb.dataset.down)];
