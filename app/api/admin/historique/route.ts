@@ -1,4 +1,4 @@
-import { desc, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, like, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb, schema } from '@/lib/db';
 import { guardAdmin, sameOrigin } from '@/lib/admin-api';
@@ -13,11 +13,27 @@ const atFr = (d: Date) => {
   return `${g.day}/${g.month}/${g.year} ${g.hour}:${g.minute}`;
 };
 
-/** Historique des modifications, au format attendu par l'interface admin */
+const NB = new Set([30, 100, 300]);
+/** Type de donnée (« fx », « geo »…) : la colonne peut porter un suffixe (« geo-vie ») */
+const typeIs = (t: string) => or(eq(schema.historique.donnee, t), like(schema.historique.donnee, `${t}-%`));
+
+/**
+ * Historique des modifications, filtré par le serveur (donnée, zone ou devise, origine, contrôle) et limité aux 30, 100 ou
+ * 300 lignes les plus récentes : l'espace admin ne télécharge que ce qu'il affiche, quelle que soit la taille de la table.
+ */
 export async function GET(req: Request) {
   const g = await guardAdmin(req); if (g) return g;
-  const db = await getDb() as any;
-  const rows = await db.select().from(schema.historique).orderBy(desc(schema.historique.at), desc(schema.historique.id)).limit(5000);
+  const q = new URL(req.url).searchParams, db = await getDb() as any, H = schema.historique;
+  const t = q.get('t') || '', z = q.get('z') || '', o = q.get('o') || '', c = q.get('c') || '', n = NB.has(Number(q.get('n'))) ? Number(q.get('n')) : 30;
+  const conds = [t ? typeIs(t) : undefined, z ? eq(H.cle, z) : undefined, o ? eq(H.origine, o) : undefined,
+    c === 'ko' ? eq(H.enregistree, 0) : c === 'ok' ? eq(H.enregistree, 1) : undefined].filter(Boolean);
+  const where = conds.length ? and(...conds) : undefined;
+  const [rows, [{ total }], [{ nKo }], keys] = await Promise.all([
+    db.select().from(H).where(where).orderBy(desc(H.at), desc(H.id)).limit(n),
+    db.select({ total: count() }).from(H).where(where),
+    db.select({ nKo: count() }).from(H).where(eq(H.enregistree, 0)),
+    db.selectDistinct({ t: sql<string>`split_part(${H.donnee}, '-', 1)`, z: H.cle }).from(H),
+  ]);
   const hist = rows.map((r: any) => {
     const t = String(r.donnee).split('-')[0], dec = t === 'fx' ? 4 : t === 'cpi' ? 1 : 2;
     const src = r.source ? (/^JORFTEXT\d+$/.test(r.source) ? `<a href="https://www.legifrance.gouv.fr/jorf/id/${r.source}" target="_blank" rel="noopener">arrêté du Journal officiel</a>` : esc(r.source)) : '';
@@ -29,7 +45,8 @@ export async function GET(req: Request) {
       chk: r.controles?.length ? r.controles : undefined, chkOn: r.brut ?? undefined, src,
     };
   });
-  return Response.json(hist);
+  // rows : lignes affichées ; total : lignes correspondant aux filtres ; nKo : valeurs refusées (tous filtres confondus) ; zones : [donnée, zone ou devise]
+  return Response.json({ rows: hist, total: Number(total), nKo: Number(nKo), zones: keys.map((k: any) => [k.t, k.z]) }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 /** Suppression de lignes de l'historique (les valeurs enregistrées ne changent pas) */

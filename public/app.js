@@ -285,6 +285,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.11.1', d:'', items:['Espace admin plus rapide : l’historique des modifications est filtré par le serveur (30, 100 ou 300 dernières lignes) et le journal des requêtes s’ouvre sur les 7 derniers jours (30 ou 160 jours au choix) ; calcul des pages publiques allégé']},
   {v:'1.11.0', d:'', items:['Taux de change : les quelque 110 devises que la BCE ne publie pas (afghani, franc CFA, rial…) sont désormais mises à jour automatiquement chaque jour à partir de Frankfurter (moyenne mensuelle des cours quotidiens, revérifiée sur 3 mois) ; la BCE reste prioritaire']},
   {v:'1.10.1', d:'', items:['Espace admin : suppression de lignes de l’historique des modifications, une par une ou toutes les lignes affichées (les valeurs enregistrées ne changent pas)']},
   {v:'1.10.0', d:'', items:['Affichage optimisé pour les smartphones (iOS et Android, écran vertical) : menu compact ☰, tableaux présentés en fiches, historique mois par mois en fiches à déplier, grille avec détails à déplier, comparaison entre pays avec la liste avant la carte, graphiques plus hauts et valeurs au toucher, boutons et champs adaptés au doigt avec clavier numérique, espace admin compris ; mêmes informations qu’à l’ordinateur']},
@@ -1074,11 +1075,13 @@ function checkVal(type,raw,perGot,perOk){
 const hSortKey=a=>{ const m=/^(\d\d)\/(\d\d)\/(\d{4})(?: (\d\d:\d\d))?/.exec(a)||[]; return (m[3]||'')+(m[2]||'')+(m[1]||'')+(m[4]||'00:00'); };
 function initHist(){ if(!st.hist) st.hist=[]; st.ovr=st.ovr||{}; }   // l'historique vient du serveur (/api/admin/historique)
 function histAdd(e){ initHist(); st.hist.unshift({at:atFr(new Date().toISOString()), who:'admin', ...e}); }
+// Filtres de l'historique : la maquette filtre sur place (le vrai site redemande au serveur)
+function histFilter(){ getJson(histUrl()).then(hr=>{ st.hist=hr.rows; st.histMeta=hr; st.hDet={}; render(); }).catch(e=>{ if(e&&e.blocked) return blockNow(e.blocked.until); toast('Historique indisponible : pas de réponse du serveur.'); }); }
 // Suppression de lignes de l'historique (la valeur elle-même ne change pas)
 function histDelete(list){ const ids=list.map(x=>x.id).filter(Boolean); if(!ids.length) return; postJson('/api/admin/historique',{ids},'DELETE').then(async r=>{ if(r.blocked) return blockNow(r.until); if(!r.ok){ toast(r.error||'Suppression impossible.'); return; } st.hDet={}; await loadAdmin(); toast(`${r.n} ligne(s) supprimée(s) de l’historique.`); render(); }).catch(()=>toast('Suppression impossible : pas de réponse du serveur.')); }
 function adminHistory(){
   initHist();
-  const hf=st.hf||{}, N=hf.n||'30';
+  const hf=st.hf||{}, N=['30','100','300'].includes(hf.n)?hf.n:'30', HM=st.histMeta;   // HM : filtres appliqués par le serveur (vrai site)
   const ORIG={jo:'Import Journal officiel',bce:'Collecte BCE',frankfurter:'Collecte Frankfurter',statcan:'Statistique Canada',val:'Validation (communauté)',unval:'Dévalidation',man:'Saisie admin',rest:'Rétablissement',retrait:'Retrait de la saisie'};
   const TL={geo:'Part géographique',fixe:'Part fixe',fx:'Taux de change',cpi:'Indice du coût de la vie'};
   const zLab=(t,z)=>z==='TOUTES'?'Toutes les zones':t==='fx'?z:zoneLabel(z), uniq=a=>[...new Set(a)];
@@ -1087,7 +1090,8 @@ function adminHistory(){
   const isKo=h=>{ const c=chkOf(h); return !!(c&&c.some(x=>!x.ok)); };
   const all=st.hist.map((h,i)=>({...h,i}));
   const shown=all.filter(h=>(!hf.t||h.t===hf.t)&&(!hf.z||h.z===hf.z)&&(!hf.o||h.orig===hf.o)&&(!hf.c||(hf.c==='ko')===isKo(h)));
-  const lim=N==='all'?shown.length:+N, nKo=all.filter(isKo).length; st.hShown=shown.slice(0,lim).map(h=>st.hist[h.i]);
+  const lim=+N, nKo=HM?HM.nKo:all.filter(isKo).length, total=HM?HM.total:shown.length; st.hShown=shown.slice(0,lim).map(h=>st.hist[h.i]);
+  const zKeys=HM?HM.zones:uniq(all.map(h=>h.t+'|'+h.z)).map(k=>k.split('|'));
   const val=(h,v)=>v==null?'<span class="muted">aucune</span>':fmt(v,h.dec||2)+(h.t==='geo'||h.t==='fixe'?' €':'');
   const what=h=>h.t==='geo'||h.t==='fixe'?`valable à partir du ${d1(h.t==='fixe'?h.m:quarterStart(h.m))}`:h.t==='fx'?`${h.m===CURRENT_MONTH?'moyenne provisoire':'moyenne'} de ${mlabel(h.m)}`:`indice de ${mlabel(h.m)}`;
   const hd=st.hDet||(st.hDet={});
@@ -1105,14 +1109,14 @@ function adminHistory(){
   return `<div class="panel"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">Historique des modifications</h2>${nKo?`<span class="pill bad">${nKo} valeur${nKo>1?'s':''} refusée${nKo>1?'s':''}</span>`:''}</div>
     <div class="hgrid">
       ${sel('hfType','Donnée',Object.entries(TL),hf.t)}
-      ${sel('hfZone','Zone ou devise',uniq(all.filter(h=>!hf.t||h.t===hf.t).map(h=>h.z)).map(z=>[z,zLab(all.find(h=>h.z===z).t,z)]).sort((a,b)=>a[1].localeCompare(b[1],'fr')),hf.z,'Toutes')}
+      ${sel('hfZone','Zone ou devise',uniq(zKeys.filter(([t])=>!hf.t||t===hf.t).map(([t,z])=>z)).map(z=>[z,zLab(zKeys.find(k=>k[1]===z)[0],z)]).sort((a,b)=>a[1].localeCompare(b[1],'fr')),hf.z,'Toutes')}
       ${sel('hfOrig','Origine',Object.entries(ORIG),hf.o)}
       ${sel('hfChk','Contrôle type / format',[['ok','✓ Conforme (enregistrée)'],['ko','✗ Refusée (non enregistrée)']],hf.c)}
-      ${sel('hfN','Afficher',[['30','30 dernières'],['100','100 dernières'],['all','Toutes ('+shown.length+')']],N,'')}</div>
+      ${sel('hfN','Afficher',[['30','30 dernières'],['100','100 dernières'],['300','300 dernières']],N,'')}</div>
     <ul class="small muted" style="margin:0;padding-left:18px"><li>Chaque nouvelle valeur (indemnité, taux de change, indice des prix) est contrôlée avant d’être enregistrée : type, format, plage, date. Cliquer sur « ✓ conforme » ou « ✗ refusée » pour voir le détail des 4 contrôles.</li><li><strong class="down">En rouge</strong> : valeur refusée, non enregistrée (la valeur précédente reste en place).</li><li>Pour corriger une valeur : « Saisir ou corriger une valeur » ci-dessus (une nouvelle ligne s’ajoute ici). Heures de Montréal.</li><li><strong>Conservation : 160 jours.</strong> Les lignes plus anciennes sont effacées chaque jour, après la récupération des données ; les valeurs elles-mêmes restent sur le site.</li></ul>
     <div class="tscroll"><table class="list atab"><thead><tr><th>Date · auteur</th><th>Valeur modifiée</th><th class="r">Avant</th><th class="r">Après</th><th class="r">Écart</th><th>Contrôle</th><th>Origine</th><th>Source</th><th>Action</th></tr></thead>
     <tbody>${rows||'<tr><td colspan="9" class="muted">Aucune modification pour ces filtres.</td></tr>'}</tbody></table></div>
-    <div class="toolbar" style="margin:0;align-items:center;justify-content:space-between"><p class="small muted" style="margin:0">${Math.min(lim,shown.length)} ligne(s) affichée(s) sur ${shown.length}. « Supprimer » retire seulement la ligne de l’historique : la valeur enregistrée sur le site ne change pas.</p>
+    <div class="toolbar" style="margin:0;align-items:center;justify-content:space-between"><p class="small muted" style="margin:0">${Math.min(lim,shown.length)} ligne(s) affichée(s) sur ${total}${total>lim?' (affinez avec les filtres pour voir les plus anciennes)':''}. « Supprimer » retire seulement la ligne de l’historique : la valeur enregistrée sur le site ne change pas.</p>
       ${Math.min(lim,shown.length)>1?`<button class="btn ghost" type="button" id="hdelAll" data-n="${Math.min(lim,shown.length)}">Supprimer les ${Math.min(lim,shown.length)} lignes affichées</button>`:''}</div></div>`;
 }
 /* Admin : saisir ou corriger une valeur (part géographique d'une zone, ou part fixe), avec la valeur existante et sa source */
@@ -1180,6 +1184,8 @@ const depot=u=>{ const m=/JORF_(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d/.exec(u||'')
 const atFr=a=>{ const m=mtl(a); return dfr(m.slice(0,10))+' '+m.slice(11,16); };
 const allZ=()=>[...Object.keys(D.canada),...Object.keys(H.zones||{})].filter((z,i,a)=>a.indexOf(z)===i);
 function curUsers(){ if(st.curU) return st.curU; const u={}; allZ().forEach(z=>{ const s=seriesFor(z), d=s&&s.length?s[s.length-1].dev:null; if(d&&d!=='EUR') (u[d]=u[d]||[]).push(zoneLabel(z)); }); return st.curU=u; }
+// Période du journal : la maquette n'a qu'un passage (le vrai site redemande au serveur les jours choisis)
+function journalReload(){ getJson(journalUrl()).then(j=>{ JL=j; st.apiRowsC=null; render(); }).catch(e=>{ if(e&&e.blocked) return blockNow(e.blocked.until); toast('Journal indisponible : pas de réponse du serveur.'); }); }
 /* Une ligne = une valeur récupérée, ou une requête sans valeur (rien de nouveau, échec) */
 function apiRows(){
   if(st.apiRowsC) return st.apiRowsC; const R=[], U=curUsers();
@@ -1256,6 +1262,7 @@ function adminApiLog(){
     <div class="apifil">
       <div class="seg" role="group" aria-label="Grouper par"><span class="small muted" style="align-self:center;padding:0 6px">Grouper par</span>${[['type','Type'],['zone','Zone / devise'],['date','Date']].map(([k,l])=>`<button type="button" data-apg="${k}" aria-pressed="${g===k}">${l}</button>`).join('')}</div>
       <select id="apType" aria-label="Type"><option value="">Tous les types</option>${Object.entries(API_TYPES).map(([k,l])=>`<option value="${k}" ${f.type===k?'selected':''}>${l}</option>`).join('')}</select>
+      <select id="apDays" aria-label="Période du journal" title="Le journal est gardé 160 jours ; une période courte s’ouvre plus vite">${[['7','7 derniers jours'],['30','30 derniers jours'],['160','160 jours (tout)']].map(([k,l])=>`<option value="${k}" ${(f.days||'7')===k?'selected':''}>${l}</option>`).join('')}</select>
       <input id="apQ" type="search" value="${esc(f.q||'')}" placeholder="Zone ou devise (ex. Montréal, CAD)…" aria-label="Rechercher une zone ou une devise">
       <label class="small apichk"><input type="checkbox" id="apFail" ${f.fail?'checked':''}> Échecs seulement</label></div>
     <p class="small muted" style="margin:0"><strong>${rows.length} ligne(s)</strong> : une ligne par requête envoyée à une source, ou par valeur reçue.<br>Cliquez sur une ligne pour voir le détail, les contrôles et le journal pas à pas.<br><strong>Conservation : 160 jours.</strong> Les requêtes plus anciennes sont effacées chaque jour, après la récupération des données.</p>
@@ -1288,7 +1295,7 @@ V.admin = ()=>{
   if(!st.admin) return adminLogin();
   initProposals(); initHist();
   const nFail=JL?new Set(JL.entries.filter(e=>e.status==='fail'||(e.rej&&e.rej.length)).map(e=>e.id)).size:0;
-  const nRef=(st.hist||[]).filter(x=>x.chk&&x.chk.some(c=>!c.ok)).length;
+  const nRef=st.histMeta?st.histMeta.nKo:(st.hist||[]).filter(x=>x.chk&&x.chk.some(c=>!c.ok)).length;
   const nProp=(st.proposals||[]).filter(p=>p.s==='En attente').length;
   const badge=(n,l,c)=>n?`<span class="pill ${c}">${n} ${l}</span>`:'';
   return `<section class="view">${adminHead('Espace administrateur',false)}
@@ -1861,9 +1868,10 @@ document.addEventListener('toggle',e=>{ if(e.target.classList&&e.target.classLis
 document.addEventListener('change',e=>{
   if(e.target.id==='since'){ st.sinceMonth=e.target.value||null; render(); }
   if(['afType','afZone','afEff','afSt'].includes(e.target.id)){ st.af={...(st.af||{}), [{afType:'type',afZone:'z',afEff:'eff',afSt:'s'}[e.target.id]]: e.target.value||undefined}; render(); }
-  if(['hfType','hfZone','hfOrig','hfChk','hfN'].includes(e.target.id)){ const k={hfType:'t',hfZone:'z',hfOrig:'o',hfChk:'c',hfN:'n'}[e.target.id]; st.hf={...(st.hf||{}), [k]: e.target.value||undefined}; if(k==='t') delete st.hf.z; render(); }
+  if(['hfType','hfZone','hfOrig','hfChk','hfN'].includes(e.target.id)){ const k={hfType:'t',hfZone:'z',hfOrig:'o',hfChk:'c',hfN:'n'}[e.target.id]; st.hf={...(st.hf||{}), [k]: e.target.value||undefined}; if(k==='t') delete st.hf.z; histFilter(); }
   if(e.target.id==='admCpiN'){ st.cpiN=e.target.value; render(); }
   const AK={apType:'type'}; if(AK[e.target.id]){ apiFilters()[AK[e.target.id]]=e.target.value||undefined; apiSave(); render(); }
+  if(e.target.id==='apDays'){ apiFilters().days=e.target.value; apiSave(); journalReload(); }
   if(e.target.id==='apFail'){ apiFilters().fail=e.target.checked||undefined; apiSave(); render(); }
   if(e.target.id==='mzone'){ st.mf.z=e.target.value; render(); }
   if(e.target.id==='mdev'){ st.mf.dev=e.target.value; render(); }
@@ -1935,7 +1943,10 @@ function applyData(j,h){ D=j; H=h; CURRENT_PERIOD=j.currentPeriod;
   if(h.prov&&h.prov.to){ const [y,m,d]=h.prov.to.split('-'); PROV.to=(+d)+' '+MONTHS_FR[+m-1]; } }
 async function loadAdmin(){ const s=await getJson('/api/admin/session'); if(s.blockedUntil) return blockNow(s.blockedUntil);
   st.admin=!!s.admin; if(!st.admin){ st.hist=null; JL=null; return; }
-  [JL, st.hist]=await Promise.all([getJson('/api/admin/journal'), getJson('/api/admin/historique')]); st.apiRowsC=null; st.curU=null; }
+  const [j,hr]=await Promise.all([getJson(journalUrl()), getJson(histUrl())]); JL=j; st.hist=hr.rows; st.histMeta=hr; st.apiRowsC=null; st.curU=null; }
+// Historique : le serveur applique les filtres et ne renvoie que les lignes affichées (30, 100 ou 300)
+function journalUrl(){ const d=(typeof apiFilters==='function'?apiFilters().days:null)||'7'; return '/api/admin/journal?jours='+(['7','30','160'].includes(d)?d:'7'); }
+function histUrl(){ const f=st.hf||{}, p=new URLSearchParams(); if(f.t) p.set('t',f.t); if(f.z) p.set('z',f.z); if(f.o) p.set('o',f.o); if(f.c) p.set('c',f.c); p.set('n',['30','100','300'].includes(f.n)?f.n:'30'); return '/api/admin/historique?'+p; }
 async function reloadAll(){ const [j,h]=await Promise.all([getJson('/api/data?v='+Date.now()),getJson('/api/histo?v='+Date.now())]); applyData(j,h); await loadPropositions().catch(()=>{}); await loadAdmin(); render(); }
 Promise.all([getJson('/api/data'), getJson('/api/histo')])
   .then(async ([j,h])=>{ applyData(j,h); initProposals(); await loadPropositions().catch(()=>{}); await loadAdmin().catch(()=>{}); render(); })

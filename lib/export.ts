@@ -2,7 +2,7 @@
  * Données des pages publiques, au même format que la maquette validée (data.json et histo.json),
  * construites à partir de la base (données publiques réelles uniquement).
  */
-import { asc } from 'drizzle-orm';
+import { asc, gte } from 'drizzle-orm';
 import { getDb, schema } from './db';
 import { quarterStart } from './format';
 
@@ -51,7 +51,7 @@ export async function buildExports() {
   const geo = await db.select().from(schema.partGeo).orderBy(asc(schema.partGeo.trimestre));
   const fixes = await db.select().from(schema.partFixe).orderBy(asc(schema.partFixe.dateEffet));
   const fxRows = await db.select().from(schema.tauxChange);
-  const daily = await db.select().from(schema.coursQuotidiens);
+  const daily = await db.select().from(schema.coursQuotidiens).where(gte(schema.coursQuotidiens.date, `${curM}-01`));   // seul le mois en cours sert ici
   const cpi = await db.select().from(schema.coutVie).orderBy(asc(schema.coutVie.mois));
   const arr = await db.select().from(schema.arretes).orderBy(asc(schema.arretes.publieLe));
 
