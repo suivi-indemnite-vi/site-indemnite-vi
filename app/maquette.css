@@ -248,4 +248,5 @@ footer.bot{border-top:1px solid var(--line);background:var(--surface)}
 footer.bot .wrap{padding-block:20px;display:flex;gap:18px;flex-wrap:wrap;font-size:.875rem;color:var(--muted)}
 footer.bot a{color:var(--muted)}
 @media (prefers-reduced-motion:no-preference){.mod,.zopt,.btn{transition:background .15s}}
+.pill.step{border-color:hsl(var(--g,210) 55% 55%);color:hsl(var(--g,210) 60% 62%);box-shadow:inset 3px 0 0 hsl(var(--g,210) 55% 55%);padding-left:9px}
 .pill.dejaprop{border-color:var(--warn);color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent);font-size:.78rem;padding:2px 9px}

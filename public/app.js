@@ -1070,7 +1070,7 @@ function adminHistory(){
       ${sel('hfOrig','Origine',Object.entries(ORIG),hf.o)}
       ${sel('hfChk','Contrôle type / format',[['ok','✓ Conforme (enregistrée)'],['ko','✗ Refusée (non enregistrée)']],hf.c)}
       ${sel('hfN','Afficher',[['30','30 dernières'],['100','100 dernières'],['all','Toutes ('+shown.length+')']],N,'')}</div>
-    <ul class="small muted" style="margin:0;padding-left:18px"><li>Chaque nouvelle valeur (indemnité, taux de change, indice des prix) est contrôlée avant d’être enregistrée : type, format, plage, date. Cliquer sur « ✓ conforme » ou « ✗ refusée » pour voir le détail des 4 contrôles.</li><li><strong class="down">En rouge</strong> : valeur refusée, non enregistrée (la valeur précédente reste en place).</li><li>Rien n’est effacé : « Rétablir » ajoute une nouvelle ligne avec l’ancienne valeur. Heures en UTC.</li></ul>
+    <ul class="small muted" style="margin:0;padding-left:18px"><li>Chaque nouvelle valeur (indemnité, taux de change, indice des prix) est contrôlée avant d’être enregistrée : type, format, plage, date. Cliquer sur « ✓ conforme » ou « ✗ refusée » pour voir le détail des 4 contrôles.</li><li><strong class="down">En rouge</strong> : valeur refusée, non enregistrée (la valeur précédente reste en place).</li><li>Rien n’est effacé : « Rétablir » ajoute une nouvelle ligne avec l’ancienne valeur. Heures de Montréal.</li></ul>
     <div class="tscroll"><table class="list atab"><thead><tr><th>Date · auteur</th><th>Valeur modifiée</th><th class="r">Avant</th><th class="r">Après</th><th class="r">Écart</th><th>Contrôle</th><th>Origine</th><th>Source</th><th>Action</th></tr></thead>
     <tbody>${rows||'<tr><td colspan="9" class="muted">Aucune modification pour ces filtres.</td></tr>'}</tbody></table></div>
     <p class="small muted" style="margin:0">${Math.min(lim,shown.length)} ligne(s) affichée(s) sur ${shown.length}.</p></div>`;
@@ -1128,12 +1128,16 @@ function apiRows(){
         find:(isCur?v.key+' '+u.join(' '):zoneLabel(v.key)).toLowerCase()}); });
     else R.push({e,v:null,day,manuel,status:e.status,zone:'Toutes les zones',zsub:'',find:'toutes les zones'});
   }
-  // Une source peut demander plusieurs requêtes pour un même passage (moins de 30 min d'écart) : on les numérote, par exemple « 2/5 »
-  const bySrc={}; for(const e of (JL?JL.entries:[])) (bySrc[e.src]=bySrc[e.src]||[]).push(e);
-  for(const l of Object.values(bySrc)){ l.sort((a,b)=>a.at.localeCompare(b.at)||a.id-b.id); let run=[];
-    const flush=()=>{ run.forEach((e,k)=>{ e.step=k+1; e.steps=run.length; }); run=[]; };
-    l.forEach(e=>{ if(run.length&&new Date(e.at+'Z')-new Date(run[run.length-1].at+'Z')>30*60e3) flush(); run.push(e); }); flush(); }
-  R.sort((a,b)=>b.e.at.localeCompare(a.e.at)||b.e.id-a.e.id||a.vi-b.vi);
+  // Une source peut demander plusieurs requêtes pour un même passage : on les numérote (« 2/5 »), on les regroupe par passage (« P2 » = 2e passage du jour pour cette source) et on colore chaque passage
+  const bySrc={}; for(const e of (JL?JL.entries:[])) { const k=e.type+'|'+e.src; (bySrc[k]=bySrc[k]||[]).push(e); }
+  const hue=k=>{ let h=0; for(const c of k) h=(h*31+c.charCodeAt(0))%360; return h; };
+  for(const l of Object.values(bySrc)){ l.sort((a,b)=>a.at.localeCompare(b.at)||a.id-b.id); let run=[], runs=[];
+    const flush=()=>{ if(run.length){ run.forEach((e,k)=>{ e.step=k+1; e.steps=run.length; e.run=run[0].at; e.hue=hue(run[0].at+run[0].src); }); runs.push(run); } run=[]; };
+    l.forEach(e=>{ const last=run[run.length-1];   // nouveau passage : plus de 30 min d'écart, ou retour à la première requête du passage
+      if(last&&(new Date(e.at+'Z')-new Date(last.at+'Z')>30*60e3||e.title===run[0].title)) flush(); run.push(e); }); flush();
+    const perDay={}; runs.forEach(r=>{ const d=mtl(r[0].at).slice(0,10); (perDay[d]=perDay[d]||[]).push(r); });
+    Object.values(perDay).forEach(rs=>rs.forEach((r,k)=>r.forEach(e=>{ e.pass=k+1; e.passes=rs.length; }))); }
+  R.sort((a,b)=>b.e.run.localeCompare(a.e.run)||a.e.src.localeCompare(b.e.src)||b.e.step-a.e.step||a.vi-b.vi);
   return st.apiRowsC=R;
 }
 function importLog(){
@@ -1163,10 +1167,10 @@ function adminApiLog(){
   const val=r=>r.v?`<strong class="num">${fmt(r.v.v,r.v.dec)}</strong> <span class="small muted">${esc(r.v.label)}</span>`:`<span class="small">${esc(r.e.title)}${r.e.concerne&&r.e.type==='geo'?' du '+dfr(r.e.concerne):''}</span>`;
   const det=r=>{ const e=r.e, cks=r.v?[r.v]:[]; return `<tr class="apidet"><td colspan="4"><div class="apibox">
       ${e.err?`<div class="apierr"><strong>Cause</strong> : ${esc(e.err)}</div>`:''}${e.todo?`<div class="apitodo"><strong>Que faire</strong> : ${esc(e.todo)}</div>`:''}
-      <div class="small muted">${esc(e.method)} <code>${esc(e.url)}</code><br>${e.http?'HTTP '+e.http:(e.method==='calcul'?'traitement local':'aucune réponse')}${e.ms!=null?' · '+fmt(e.ms/1000,1)+' s':''}${e.size?' · '+(e.size>1e5?fmt(e.size/1e6,1)+' Mo':e.size+' octets'):''} · requête du ${atFr(e.at)} UTC</div>
+      <div class="small muted">${esc(e.method)} <code>${esc(e.url)}</code><br>${e.http?'HTTP '+e.http:(e.method==='calcul'?'traitement local':'aucune réponse')}${e.ms!=null?' · '+fmt(e.ms/1000,1)+' s':''}${e.size?' · '+(e.size>1e5?fmt(e.size/1e6,1)+' Mo':e.size+' octets'):''} · requête du ${atFr(e.at)} (heure de Montréal)</div>
       ${cks.length?`<table class="list chktab"><thead><tr><th>Valeur reçue</th>${cks[0].checks.map(c=>`<th>${c.c}<br><span class="small muted" style="font-weight:400">${esc(c.exp)}</span></th>`).join('')}</tr></thead><tbody>${cks.map(v=>`<tr${v.checks.some(c=>!c.ok)?' class="apifail"':''}><td><code>${esc(v.raw)}</code></td>${v.checks.map(c=>`<td class="${c.ok?'up':'down'}">${c.ok?'✓':'✗'} <span class="small">${esc(c.got)}</span></td>`).join('')}</tr>`).join('')}</tbody></table>`:''}
       ${r.v&&r.v.avg!=null?`<div class="small">Moyenne provisoire de novembre : <strong class="num">${fmt(r.v.avg,4)}</strong> (${r.v.n} cours)</div>`:''}
-      <pre class="apilogs">${e.logs.map(([t,l,m])=>`<span class="lv ${l}">${t.slice(11,19)}</span> ${esc(m)}`).join('\n')}</pre></div></td></tr>`; };
+      <pre class="apilogs">${e.logs.map(([t,l,m])=>`<span class="lv ${l}">${mtl(t.slice(0,19)).slice(11)+t.slice(16,19)}</span> ${esc(m)}`).join('\n')}</pre></div></td></tr>`; };
   const key=r=>g==='type'?API_TYPES[r.e.type]:g==='zone'?r.zone:dfr(r.day);
   const groups=new Map(); rows.forEach(r=>{ const k=key(r); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r); });
   let keys=[...groups.keys()];
@@ -1177,7 +1181,7 @@ function adminApiLog(){
   const ghtml=keys.slice(0,glim).map(k=>{ const rs=groups.get(k), nb=new Set(rs.filter(bad).map(r=>r.e.id)).size, gk=g+'|'+k, open=st.apiOpen&&st.apiOpen[gk]!=null?st.apiOpen[gk]:(nb>0||keys.length<=4||!!q), lim=more[gk]?rs.length:10;
     const sub=g==='zone'&&rs[0].zsub?` <span class="small muted">· ${esc(rs[0].zsub)}</span>`:'';
     return `<details class="apizone" data-ak="${esc(gk)}" ${open?'open':''}><summary><strong>${esc(k)}</strong>${sub} <span class="small muted">· ${rs.length} ligne${rs.length>1?'s':''}</span> ${nb?`<span class="pill bad">${nb} échec${nb>1?'s':''}</span>`:''}</summary>
-      <div class="tscroll"><table class="list apitab"><tbody>${rs.slice(0,lim).map(r=>{ const id=r.e.id+'.'+(r.v?r.i:'x'); return `<tr class="apirow${bad(r)?' apifail':''}" data-apid="${id}"><td class="num small">${dd[id]?'▾':'▸'} ${g==='date'?mtl(r.e.at).slice(11,16):dfr(r.day)}</td><td class="small">${g==='type'?esc(r.zone):esc(API_TYPES[r.e.type])}${g!=='type'&&g!=='zone'?' · '+esc(r.zone):''}${r.e.steps>1?` <span class="pill step" title="Requête ${r.e.step} sur ${r.e.steps} de ce passage pour cette source">${r.e.step}/${r.e.steps}</span>`:''}${r.vn>1?` <span class="pill step" title="Valeur ${r.vi+1} sur ${r.vn} reçues par cette requête">valeur ${r.vi+1}/${r.vn}</span>`:''}</td><td>${r.e.status==='fail'?'<strong class="down">Non récupérée</strong>':val(r)}</td><td>${r.manuel?'<span class="pill" title="Lancé avec un bouton d’import de l’espace admin">Import manuel</span> ':''}${pill(r.status)}</td></tr>${dd[id]?det(r):''}`; }).join('')}</tbody></table></div>
+      <div class="tscroll"><table class="list apitab"><tbody>${rs.slice(0,lim).map(r=>{ const id=r.e.id+'.'+(r.v?r.i:'x'); return `<tr class="apirow${bad(r)?' apifail':''}" data-apid="${id}"><td class="num small">${dd[id]?'▾':'▸'} ${g==='date'?mtl(r.e.at).slice(11,16):dfr(r.day)}</td><td class="small">${g==='type'?esc(r.zone):esc(API_TYPES[r.e.type])}${g!=='type'&&g!=='zone'?' · '+esc(r.zone):''}${r.e.steps>1||r.e.passes>1?` <span class="pill step" style="--g:${r.e.hue}" title="${r.e.passes>1?`Passage ${r.e.pass} sur ${r.e.passes} du jour pour cette source, `:''}requête ${r.e.step} sur ${r.e.steps} de ce passage">${r.e.passes>1?`P${r.e.pass} · `:''}${r.e.steps>1?`${r.e.step}/${r.e.steps}`:'1/1'}</span>`:''}${r.vn>1?` <span class="pill step" title="Valeur ${r.vi+1} sur ${r.vn} reçues par cette requête">valeur ${r.vi+1}/${r.vn}</span>`:''}</td><td>${r.e.status==='fail'?'<strong class="down">Non récupérée</strong>':val(r)}</td><td>${r.manuel?'<span class="pill" title="Lancé avec un bouton d’import de l’espace admin">Import manuel</span> ':''}${pill(r.status)}</td></tr>${dd[id]?det(r):''}`; }).join('')}</tbody></table></div>
       ${rs.length>10?`<button class="linkbtn small" type="button" data-apmore="${esc(gk)}">${more[gk]?'Réduire':'Afficher les '+(rs.length-10)+' autres'}</button>`:''}</details>`; }).join('');
   return `<div class="panel"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">Journal des requêtes</h2><span class="small muted">Passage réel du ${atFr(JL.run.start)} (heure de Montréal) · ${esc(JL.run.from)}</span></div>
     ${fails.length?`<div class="apialert"><div><strong>${fails.length} problème${fails.length>1?'s':''} à traiter</strong><ul style="margin:4px 0 0;padding-left:18px">${fails.map(r=>`<li>${esc(r.e.src)} · ${esc(r.e.title)} : ${esc(r.e.err||API_ST[r.status][0])}${r.e.todo?`<br><span class="small"><strong>Que faire</strong> : ${esc(r.e.todo)}</span>`:''}</li>`).join('')}</ul></div></div>`:'<p class="up small" style="margin:0">✓ Aucun échec.</p>'}
@@ -1186,7 +1190,7 @@ function adminApiLog(){
       <select id="apType" aria-label="Type"><option value="">Tous les types</option>${Object.entries(API_TYPES).map(([k,l])=>`<option value="${k}" ${f.type===k?'selected':''}>${l}</option>`).join('')}</select>
       <input id="apQ" type="search" value="${esc(f.q||'')}" placeholder="Zone ou devise (ex. Montréal, CAD)…" aria-label="Rechercher une zone ou une devise">
       <label class="small apichk"><input type="checkbox" id="apFail" ${f.fail?'checked':''}> Échecs seulement</label></div>
-    <p class="small muted" style="margin:0">${rows.length} ligne(s) · une ligne par requête envoyée à une source (ou par valeur reçue) · cliquer pour le détail, les contrôles et le journal pas à pas.<br>Quand une source demande plusieurs requêtes pour un même passage (par exemple la part fixe : jeton, 3 textes, calcul), chaque ligne porte son numéro : <span class="pill step">2/5</span> = 2e requête sur 5. <span class="pill step">valeur 1/3</span> = plusieurs valeurs reçues par une seule requête. « Rien de nouveau » : la source a répondu, aucune valeur n’a changé.</p>
+    <p class="small muted" style="margin:0">${rows.length} ligne(s) · une ligne par requête envoyée à une source (ou par valeur reçue) · cliquer pour le détail, les contrôles et le journal pas à pas.<br>Quand une source demande plusieurs requêtes pour un même passage (par exemple la part fixe : jeton, 3 textes, calcul), chaque ligne porte son numéro : <span class="pill step">2/5</span> = 2e requête sur 5. Les requêtes d’un même passage ont la même couleur ; <span class="pill step" style="--g:30">P2 · 2/5</span> = 2e passage du jour pour cette source (par exemple un import lancé à la main). <span class="pill step">valeur 1/3</span> = plusieurs valeurs reçues par une seule requête. « Rien de nouveau » : la source a répondu, aucune valeur n’a changé.</p>
     ${ghtml||'<p class="muted" style="margin:0">Aucun résultat.</p>'}
     ${keys.length>20?`<button class="linkbtn small" type="button" data-apmore="g${g}">${more['g'+g]?'Réduire':'Afficher les '+(keys.length-20)+' autres groupes'}</button>`:''}</div>`;
 }
@@ -1303,7 +1307,7 @@ V['admin-pouvoir'] = ()=>{
   ${adminProposals()}
   <div class="grid2">${adminManual()}
   <div class="panel"><h2>Imports</h2><button class="btn ghost" type="button" data-imp="jo">Importer depuis le Journal officiel</button><button class="btn ghost" type="button" data-imp="eco">Mettre à jour taux de change et coût de la vie</button><button class="btn ghost" type="button" id="capRun">Nettoyer les propositions</button>
-    <ul class="small muted" style="margin:0;padding-left:18px"><li>Fait automatiquement chaque jour avec la récupération des données (16 h 37 UTC).</li><li>Supprime : les rejetées proposées il y a plus de 3 mois, celles en attente depuis plus de 6 mois, puis tout ce qui dépasse les ${MAX_PROPS} plus populaires par mois, partie et zone.</li></ul>
+    <ul class="small muted" style="margin:0;padding-left:18px"><li>Fait automatiquement chaque jour avec la récupération des données (11 h 37 à Montréal en hiver, 12 h 37 en été).</li><li>Supprime : les rejetées proposées il y a plus de 3 mois, celles en attente depuis plus de 6 mois, puis tout ce qui dépasse les ${MAX_PROPS} plus populaires par mois, partie et zone.</li></ul>
     <h3>Journal</h3><ul class="small muted" style="margin:0;padding-left:18px">${(st.capLog||[]).map(c=>{const [t,z,eff]=c.k.split('|'); return `<li>${c.at} — Nettoyage : ${fmt(c.v)} € retirée (${c.why}, score ${c.score}) · ${t==='fixe'?'part fixe':'part géo · '+esc(zoneLabel(z))} · ${d1(eff)}</li>`;}).join('')}${importLog()}</ul></div></div>
   ${adminApiLog()}
   ${adminHistory()}
