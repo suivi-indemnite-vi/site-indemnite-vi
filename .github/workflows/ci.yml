@@ -2,7 +2,7 @@
 # - Chaque envoi sur « dev » : tests, puis images « preparation » (l'aperçu privé se met à jour tout seul).
 # - Chaque jour à 04 h 07 UTC (ou à la demande) : s'il y a du nouveau sur « dev » et que les tests passent,
 #   « main » rejoint « dev », une version vX.Y.Z est créée et les images de production sont publiées
-#   (le serveur les installe à 04 h 17 UTC).
+#   (le serveur les installe à 05 h 17 UTC).
 name: Tests et images
 
 on:

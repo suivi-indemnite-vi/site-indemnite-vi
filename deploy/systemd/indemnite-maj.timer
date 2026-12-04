@@ -2,7 +2,7 @@
 Description=Mise en ligne automatique de la nouvelle version du site (minuteur)
 
 [Timer]
-OnCalendar=*-*-* 04:17:00 UTC
+OnCalendar=*-*-* 05:17:00 UTC
 Persistent=true
 RandomizedDelaySec=30
 

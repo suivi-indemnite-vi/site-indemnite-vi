@@ -139,7 +139,7 @@ Tâches automatiques, lançables aussi à la main :
 
 | Commande | Effet | Automatiquement |
 |---|---|---|
-| `sudo /usr/local/lib/mettre-a-jour.sh` | installe la dernière version publiée | chaque nuit, 04 h 17 UTC |
+| `sudo /usr/local/lib/mettre-a-jour.sh` | installe la dernière version publiée | chaque nuit, 05 h 17 UTC |
 | `sudo /usr/local/lib/sauvegarder.sh` | sauvegarde de la base, gardée sur le serveur (7 copies) | chaque nuit, 03 h 47 UTC |
 | `sudo /usr/local/lib/collecte.sh` | collecte des données (BCE, Statistique Canada, Journal officiel, Légifrance), site et aperçu | chaque jour, 16 h 37 UTC |
 | `sudo /usr/local/lib/apercu.sh` | met à jour l'aperçu si une version « en préparation » est disponible | toutes les 5 minutes |
@@ -228,7 +228,7 @@ Deux branches seulement :
 
 - Chaque jour à 04 h 07 UTC, s'il y a du nouveau sur `dev` et que les tests passent, GitHub **avance `main` jusqu'à
   `dev`**, crée l'étiquette `vX.Y.Z` (nouvelle version : le numéro prévu dans `package.json`, celui des
-  nouveautés affichées sur le site, sinon +1 au chiffre du milieu) et publie les images ; le serveur l'installe à 04 h 17 UTC,
+  nouveautés affichées sur le site, sinon +1 au chiffre du milieu) et publie les images ; le serveur l'installe à 05 h 17 UTC,
   avec retour automatique en cas de problème.
 - Pour publier tout de suite au lieu d'attendre la nuit : onglet **Actions** de GitHub → « Tests et images » →
   « Run workflow » (branche `dev`, numéro de version facultatif), puis sur le serveur `sudo site-version vX.Y.Z`.
@@ -238,8 +238,13 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.9.11
+- Espace admin : heures du journal et de l’historique affichées à l’heure de Montréal ; journal des requêtes regroupé par passage (couleur, P1/P2), légende réécrite et détail de chaque requête, heure de dépôt des fichiers du Journal officiel
+- Espace admin : saisie manuelle des taux de change et de l’indice du coût de la vie, bouton pour retirer une saisie, étiquette « saisie admin » dans les données collectées ; bouton « Rétablir » retiré
+- Journal des requêtes et historique des modifications conservés 160 jours (durée indiquée dans l’espace admin)
+
 ### Version 1.9.10
-- Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; heures du journal et de l’historique affichées à l’heure de Montréal ; saisie manuelle possible aussi pour les taux de change et l’indice du coût de la vie, avec un bouton pour retirer une saisie ; journal et historique conservés 160 jours ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt
+- Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt
 
 ### Version 1.9.9
 - Maintenance : outils de construction et de tests du site mis à jour (avertissements GitHub sur Node.js 20 supprimés)
@@ -249,9 +254,6 @@ Deux branches seulement :
 
 ### Version 1.9.7
 - Propositions : la limite des 12 heures s’applique désormais par type de valeur et par zone, pour proposer des valeurs pour d’autres zones ou pour la part fixe ; mention « Déjà proposé » sur ce qui est en attente des 12 heures
-
-### Version 1.9.6
-- Espace admin : suppression définitive d’une proposition ; journal des requêtes rangé par jour de la requête, avec les imports lancés à la main signalés
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

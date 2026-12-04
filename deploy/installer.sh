@@ -145,7 +145,7 @@ vert "Site démarré"
 # ---------------------------------------------------------------- 7. Tâches programmées et commandes utiles
 etape "7. Tâches programmées"
 bash deploy/installer-taches.sh
-vert "Mise en ligne 04 h 17 UTC · aperçu toutes les 5 min · collecte 16 h 37 UTC · sauvegarde 03 h 47 UTC"
+vert "Mise en ligne 05 h 17 UTC · aperçu toutes les 5 min · collecte 16 h 37 UTC · sauvegarde 03 h 47 UTC"
 
 # ---------------------------------------------------------------- 7 bis. Statistiques de visite (Umami)
 etape "7 bis. Statistiques de visite"

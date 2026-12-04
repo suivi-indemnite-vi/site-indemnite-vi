@@ -2,8 +2,13 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.9.11
+- Espace admin : heures du journal et de l’historique affichées à l’heure de Montréal ; journal des requêtes regroupé par passage (couleur, P1/P2), légende réécrite et détail de chaque requête, heure de dépôt des fichiers du Journal officiel
+- Espace admin : saisie manuelle des taux de change et de l’indice du coût de la vie, bouton pour retirer une saisie, étiquette « saisie admin » dans les données collectées ; bouton « Rétablir » retiré
+- Journal des requêtes et historique des modifications conservés 160 jours (durée indiquée dans l’espace admin)
+
 ### Version 1.9.10
-- Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; heures du journal et de l’historique affichées à l’heure de Montréal ; saisie manuelle possible aussi pour les taux de change et l’indice du coût de la vie, avec un bouton pour retirer une saisie ; journal et historique conservés 160 jours ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt
+- Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt
 
 ### Version 1.9.9
 - Maintenance : outils de construction et de tests du site mis à jour (avertissements GitHub sur Node.js 20 supprimés)

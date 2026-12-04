@@ -41,7 +41,7 @@ Le script :
 5. crée le fichier `/opt/indemnite/.env` (lisible par root seulement) avec des secrets générés automatiquement ; le
    mot de passe admin n'y est jamais écrit en clair (empreinte Argon2) ;
 6. démarre la base, applique les migrations, charge les données publiques (site et aperçu), démarre le site ;
-7. programme les tâches : mise en ligne 04 h 17 UTC, aperçu toutes les 5 min, collecte et ménage 16 h 37 UTC, sauvegarde 03 h 47 UTC (le serveur
+7. programme les tâches : mise en ligne 05 h 17 UTC, aperçu toutes les 5 min, collecte et ménage 16 h 37 UTC, sauvegarde 03 h 47 UTC (le serveur
    redémarre à 04 h 47 UTC seulement si une mise à jour de sécurité l'exige) ;
 8. affiche un résumé (adresses du site, de l'aperçu, de l'espace admin).
 

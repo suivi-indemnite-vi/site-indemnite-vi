@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mise en ligne automatique (chaque jour à 04 h 17 UTC) : si GitHub a publié une nouvelle version (étiquette vX.Y.Z),
+# Mise en ligne automatique (chaque jour à 05 h 17 UTC) : si GitHub a publié une nouvelle version (étiquette vX.Y.Z),
 # sauvegarde la base, télécharge la nouvelle version, applique les migrations, redémarre le site,
 # et revient automatiquement à l'ancienne version si le site ne répond pas correctement.
 # Usage manuel : mettre-a-jour.sh [vX.Y.Z]   (sans argument : dernière version publiée)
