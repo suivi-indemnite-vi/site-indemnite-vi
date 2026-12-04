@@ -248,7 +248,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
-  {v:'1.9.10', d:'', items:['Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; heures du journal et de l’historique affichées à l’heure de Montréal ; saisie manuelle possible aussi pour les taux de change et l’indice du coût de la vie ; journal et historique conservés 160 jours ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt']},
+  {v:'1.9.10', d:'', items:['Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; heures du journal et de l’historique affichées à l’heure de Montréal ; saisie manuelle possible aussi pour les taux de change et l’indice du coût de la vie, avec un bouton pour retirer une saisie ; journal et historique conservés 160 jours ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt']},
   {v:'1.9.9', d:'', items:['Maintenance : outils de construction et de tests du site mis à jour (avertissements GitHub sur Node.js 20 supprimés)']},
   {v:'1.9.8', d:'', items:['Propositions : la limite des 12 heures tient aussi compte de la date, pour proposer une valeur pour un autre mois dans la même zone']},
   {v:'1.9.7', d:'', items:['Propositions : la limite des 12 heures s’applique désormais par type de valeur et par zone, pour proposer des valeurs pour d’autres zones ou pour la part fixe ; mention « Déjà proposé » sur ce qui est en attente des 12 heures']},
@@ -1037,7 +1037,7 @@ function histAdd(e){ initHist(); st.hist.unshift({at:atFr(new Date().toISOString
 function adminHistory(){
   initHist();
   const hf=st.hf||{}, N=hf.n||'30';
-  const ORIG={jo:'Import Journal officiel',bce:'Collecte BCE',statcan:'Statistique Canada',val:'Validation (communauté)',unval:'Dévalidation',man:'Saisie admin',rest:'Rétablissement'};
+  const ORIG={jo:'Import Journal officiel',bce:'Collecte BCE',statcan:'Statistique Canada',val:'Validation (communauté)',unval:'Dévalidation',man:'Saisie admin',rest:'Rétablissement',retrait:'Retrait de la saisie'};
   const TL={geo:'Part géographique',fixe:'Part fixe',fx:'Taux de change',cpi:'Indice du coût de la vie'};
   const zLab=(t,z)=>z==='TOUTES'?'Toutes les zones':t==='fx'?z:zoneLabel(z), uniq=a=>[...new Set(a)];
   const sel=(id,label,opts,v,all='Tous')=>`<div class="field"><label for="${id}">${label}</label><select id="${id}">${all?`<option value="">${all}</option>`:''}${opts.map(([val,lab])=>`<option value="${esc(val)}" ${v===val?'selected':''}>${esc(lab)}</option>`).join('')}</select></div>`;
@@ -1056,7 +1056,7 @@ function adminHistory(){
       <td class="r num">${h.old==null&&h.prev!=null?'<span class="small muted">nouveau mois</span>':val(h,h.old)}</td><td class="r num"><strong>${ko?'<span class="down">'+esc(h.raw||'—')+'</span>':val(h,h.nw)}</strong></td>
       <td class="r num">${d==null?'—':(d>=0?'+':'')+fmt(d,h.dec||2)+(h.t==='geo'||h.t==='fixe'?' €':'')+'<br><span class="small muted">'+pct(h.nw/base-1)+(h.old==null&&h.prev!=null?' / mois préc.':'')+'</span>'}</td>
       <td>${c?`<button class="chkbtn ${ko?'down':'up'}" type="button" data-hchk="${h.i}" aria-expanded="${!!hd[h.i]}">${ko?'✗ refusée':'✓ conforme'} <span class="small">${hd[h.i]?'▾':'▸'}</span></button><br><span class="small ${ko?'down':'muted'}">${ko?esc(c.filter(x=>!x.ok).map(x=>x.c).join(', '))+' · non enregistrée':'enregistrée'}</span>`:'<span class="small muted">—</span>'}</td>
-      <td><span class="pill ${h.orig==='jo'||h.orig==='bce'||h.orig==='statcan'?'ok':h.orig==='man'||h.orig==='rest'?'mid':''}">${ORIG[h.orig]}</span></td>
+      <td><span class="pill ${h.orig==='jo'||h.orig==='bce'||h.orig==='statcan'?'ok':h.orig==='man'||h.orig==='rest'||h.orig==='retrait'?'mid':''}">${ORIG[h.orig]}</span></td>
       <td class="small">${h.src||'—'}</td></tr>${c&&hd[h.i]?`<tr class="apidet"><td colspan="8"><div class="apibox">
         <div class="small"><strong>Valeur contrôlée</strong> : <code>${esc(h.raw||h.chkOn||String(h.nw))}</code>${h.chkOn&&h.raw==null?'':''} · ${ko?'<strong class="down">refusée : rien n’a été enregistré, la valeur précédente reste en place</strong>':'<span class="up">conforme : enregistrée</span>'}</div>
         <table class="list chktab"><thead><tr><th>Contrôle</th><th>Attendu</th><th>Reçu</th><th>Résultat</th></tr></thead><tbody>${c.map(x=>`<tr${x.ok?'':' class="apifail"'}><td><strong>${esc(x.c)}</strong></td><td>${esc(x.exp)}</td><td><code>${esc(x.got)}</code></td><td class="${x.ok?'up':'down'}">${x.ok?'✓ OK':'✗ Échec'}</td></tr>`).join('')}</tbody></table></div></td></tr>`:''}`; }).join('');
@@ -1076,6 +1076,8 @@ function adminHistory(){
 const MT={geo:'Part géographique',fixe:'Part fixe',fx:'Taux de change',cpi:'Indice du coût de la vie'};
 const cpiZones=()=>Object.keys(D.canada||{}).filter(z=>D.canada[z].series.some(r=>r.cpi!=null));
 const mKey=mf=>mf.t==='fixe'?'TOUTES':mf.t==='fx'?mf.dev:mf.t==='cpi'?mf.cz:mf.z;
+// Saisie admin en place et valeur de la source qui reprendrait sa place si on la retire
+function mInfo(t,k,m){ const key=[t,k,m,st.mode].join('|'); st.mInfo=st.mInfo||{}; if(st.mInfo[key]) return st.mInfo[key]; st.mInfo[key]={ready:false}; getJson(`/api/admin/saisie?t=${encodeURIComponent(t)}&z=${encodeURIComponent(k)}&m=${m}&mode=${st.mode}`).then(r=>{ st.mInfo[key]={ready:true,admin:r.admin,source:r.source}; render(); }).catch(()=>{}); return st.mInfo[key]; }
 const mUnit=(t,v)=>t==='fx'?String(+v).replace('.',','):t==='cpi'?fmt(v,1):fmt(v)+' €';
 function adminCurrent(t,z,m){
   const ov=st.ovr&&st.ovr[hKey(t,z,m)];
@@ -1109,6 +1111,8 @@ function adminManual(){
     <div class="note small" style="display:grid;gap:4px">${cur
       ? `<span><strong>Valeur actuelle</strong> (${what}, ${mlabel(mf.m)}) : <strong class="num">${mUnit(t,cur.v)}</strong> ${cur.tag}</span><span>Source : ${cur.src}</span>${t==='geo'&&cur.q!==mf.m?`<span class="muted">La part géographique change par trimestre : cette valeur s'applique depuis le ${d1(cur.q)}.</span>`:''}<span class="muted">Une nouvelle saisie la remplacera (l'ancienne valeur reste dans l'historique des modifications).</span>`
       : `<span><strong>Aucune valeur</strong> (${what}) en ${mlabel(mf.m)} : la saisie créera la valeur.</span>`}${t==='fx'||t==='cpi'?'<span class="muted">Une valeur saisie ici reste en place : la récupération automatique ne l’écrase pas.</span>':''}</div>
+    ${(()=>{ const inf=mInfo(t,k,mf.m); if(!inf.ready||inf.admin==null) return '';
+      return `<div class="note small" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>Valeur saisie par l’admin : <strong class="num">${mUnit(t,inf.admin)}</strong>. Si vous la retirez, ${inf.source!=null?`la valeur de la source (<strong class="num">${mUnit(t,inf.source)}</strong>) reprendra sa place.`:'<strong class="down">aucune valeur de source : ce mois restera sans valeur.</strong>'}</span><button class="btn ghost" type="button" id="mretire">Retirer ma saisie</button></div>`; })()}
     <div class="row"><div class="field"><label for="mval">${lab}</label><input type="text" id="mval" placeholder="${ph}"></div>
       <div class="field"><label for="msrc">Source (lien ou référence)</label><input type="text" id="msrc" placeholder="${srcPh}"></div></div>
     <div><button class="btn" type="submit">Enregistrer</button></div></form>`;
@@ -1759,6 +1763,12 @@ document.addEventListener('click',e=>{
   const dr=t.closest('[data-drawer]'); if(dr){ st.drawer=dr.dataset.drawer||null; render(); return; }
   if(t.closest('#tipBtn')){ const b=t.closest('#tipBtn'); const ex=b.parentElement.querySelector('.tipbox'); if(ex){ex.remove();b.setAttribute('aria-expanded','false');return;}
     const box=document.createElement('div'); box.className='tipbox'; box.innerHTML='Les données de variation de l\'indemnité sont difficiles à obtenir. L\'arrêté est publié au Journal officiel (<a href="https://www.legifrance.gouv.fr/jorf/id/'+lastArrete().id+'" target="_blank" rel="noopener">voir le dernier arrêté</a>), mais l\'indemnité est modifiée tous les 3 mois et les détails ne sont pas toujours publiés. C\'est pourquoi les visiteurs peuvent proposer des valeurs : la plus votée est validée régulièrement par l\'administrateur.'; b.parentElement.appendChild(box); b.setAttribute('aria-expanded','true'); return; }
+  if(t.closest('#mretire')){ const mf=st.mf, k=mKey(mf), inf=mInfo(mf.t,k,mf.m);
+    if(inf.source==null&&!confirm('Aucune valeur de source pour ce mois : après le retrait, il restera sans valeur. Retirer quand même ?')) return;
+    apiPost('/api/admin/saisie',{t:mf.t,z:k,m:mf.m,mode:st.mode,retirer:true}).then(async r=>{
+      if(r.blocked) return blockNow(r.until); if(r.error){ toast('Erreur : '+r.error); return; }
+      st.mInfo={}; await reloadAll();
+      toast(r.value==null?'Saisie retirée : ce mois est maintenant sans valeur.':`Saisie retirée : la valeur de la source (${mUnit(mf.t,r.value)}) reprend sa place.`); }); return; }
   const mt=t.closest('[data-mt]'); if(mt){ st.mf.t=mt.dataset.mt; render(); return; }
   const pm=t.closest('[data-pm]'); if(pm){ st.pm=pm.dataset.pm; render(); return; }
   const pt=t.closest('[data-pt]'); if(pt){ st.ptype=pt.dataset.pt; render(); return; }
@@ -1839,7 +1849,7 @@ document.addEventListener('submit',e=>{
     const mf=st.mf, src=$('#msrc').value.trim()||'saisie admin';
     apiPost('/api/admin/saisie',{t:mf.t,z:mKey(mf),m:mf.m,mode:st.mode,raw,src}).then(async r=>{
       if(r.blocked) return blockNow(r.until); if(r.error){ toast('Erreur : '+r.error); return; }
-      await reloadAll();
+      st.mInfo={}; await reloadAll();
       toast(r.refused?'Valeur refusée (contrôle '+r.failed+') : rien n’est enregistré, voir l’historique.':`Enregistré : ${mUnit(mf.t,r.value)}, source : ${src}.`); }); return; }
   if(e.target.id==='pform'){ const i=$('#pval'); const v=parseFloat(i.value.replace(',','.')); if(!isFinite(v)){ toast('Indiquez un montant ou une variation.'); return; }
     if(!captchaOk('pcap')){ toast('Cochez la vérification anti-robot.'); return; }
