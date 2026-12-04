@@ -15,7 +15,8 @@ partir de **données publiques uniquement** (Journal officiel, Légifrance, BCE,
   grille des indemnités, comparaison entre pays (carte, classement, évolution), export CSV et PDF, méthodologie et sources.
 - **Communauté** : proposition de valeurs d'indemnité et votes (enregistrés par le serveur, sans compte, protégés par une vérification
   anti-robot hébergée sur le serveur), validation par l'administrateur ; formulaire de contact.
-- **Espace admin** : journal des requêtes de collecte (avec les imports lancés à la main), historique des modifications, saisie contrôlée,
+- **Espace admin** (heures de Montréal) : journal des requêtes de collecte (avec les imports lancés à la main), historique des modifications
+  (journal et historique gardés 160 jours), saisie contrôlée des indemnités, taux de change et indices (avec retrait d'une saisie),
   modération et suppression des propositions, messages reçus, statistiques de visite.
 - **Exploitation** : une adresse par page (référencement), mises à jour automatiques de nuit avec retour arrière, aperçu privé,
   sauvegardes nocturnes et à la demande.
@@ -228,7 +229,8 @@ Deux branches seulement :
 
 - Chaque jour à 04 h 07 UTC, s'il y a du nouveau sur `dev` et que les tests passent, GitHub **avance `main` jusqu'à
   `dev`**, crée l'étiquette `vX.Y.Z` (nouvelle version : le numéro prévu dans `package.json`, celui des
-  nouveautés affichées sur le site, sinon +1 au chiffre du milieu) et publie les images ; le serveur l'installe à 05 h 17 UTC,
+  nouveautés affichées sur le site, sinon +1 au chiffre du milieu) et publie les images ; le serveur l'installe à 05 h 17 UTC
+  (70 minutes de marge si GitHub lance sa tâche en retard),
   avec retour automatique en cas de problème.
 - Pour publier tout de suite au lieu d'attendre la nuit : onglet **Actions** de GitHub → « Tests et images » →
   « Run workflow » (branche `dev`, numéro de version facultatif), puis sur le serveur `sudo site-version vX.Y.Z`.
