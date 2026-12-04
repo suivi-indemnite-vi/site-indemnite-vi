@@ -1,0 +1,73 @@
+# Journal des versions
+
+Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
+
+### Version 1.9.10
+- Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt
+
+### Version 1.9.9
+- Maintenance : outils de construction et de tests du site mis à jour (avertissements GitHub sur Node.js 20 supprimés)
+
+### Version 1.9.8
+- Propositions : la limite des 12 heures tient aussi compte de la date, pour proposer une valeur pour un autre mois dans la même zone
+
+### Version 1.9.7
+- Propositions : la limite des 12 heures s’applique désormais par type de valeur et par zone, pour proposer des valeurs pour d’autres zones ou pour la part fixe ; mention « Déjà proposé » sur ce qui est en attente des 12 heures
+
+### Version 1.9.6
+- Espace admin : suppression définitive d’une proposition ; journal des requêtes rangé par jour de la requête, avec les imports lancés à la main signalés
+
+### Version 1.9.5
+- Administration du serveur : sauvegarde complète à télécharger à tout moment, en une archive nommée avec la date et les versions, et commande pour changer le mot de passe de l’aperçu privé
+
+### Version 1.9.4
+- Nouvelle icône du site (carré bleu « € ») pour les onglets du navigateur, les résultats de recherche et l’écran d’accueil des téléphones
+
+### Version 1.9.3
+- Feuille de route : l’affichage optimisé pour smartphones devient la priorité
+
+### Version 1.9.2
+- Formulaire de contact : messages jusqu’à 2 500 caractères
+
+### Version 1.9.1
+- Feuille de route revue : organisée par module à venir (Épargne, Fiscalité, Logement, Frais de voyage, Assurance santé, Fin de VI, Témoignages, Carte du monde)
+
+### Version 1.9.0
+- Comparaison entre pays : la carte et le classement s’affichent de nouveau à l’ouverture de la page
+
+### Version 1.8.1
+- Espace admin : les boutons « Supprimer » et « Actualiser » du module Messages fonctionnent de nouveau
+
+### Version 1.8.0
+- Propositions et votes ouverts : proposez une valeur d’indemnité pas encore publiée et votez pour celles des autres (sans compte, avec vérification anti-robot) ; la valeur retenue est validée par l’administrateur
+
+### Version 1.7.1
+- Accueil : présentation plus claire de ce que propose le site
+
+### Version 1.7.0
+- Chaque page a désormais sa propre adresse (par ex. /historique ou /grille-indemnites) : plus facile à partager et à retrouver dans les moteurs de recherche, avec un aperçu soigné quand on partage un lien
+
+### Version 1.6.0
+- Sécurité renforcée : la carte, le PDF et la vérification anti-robot sont servis par le site lui-même (plus aucun service tiers), protections supplémentaires de l’espace admin et du serveur
+
+### Version 1.5.0
+- Page « Dons pour l’hébergement » : coûts affichés tels qu’ils ont été payés, en $ CA et en $ US (sans conversion), augmentant chaque mois
+
+### Version 1.4.0
+- Formulaire de contact ouvert : protégé par une vérification anti-robot (ALTCHA, hébergée sur le serveur du site), un message toutes les 12 heures, messages effacés après 60 jours
+- Mentions légales : coordonnées de l’hébergeur complétées
+- Statistiques de visite plus fiables : les robots sont mieux distingués des visiteurs (temps passé sur la page et interactions) ; page Confidentialité précisée (seul le réseau d’origine est gardé, tronqué)
+
+### Version 1.3.0
+- Vous pouvez désormais soutenir le site par un don, entièrement facultatif, via Liberapay : nouvelle page « Dons pour l’hébergement » (lien en bas de page), avec les coûts réels d’hébergement depuis le début du site
+
+### Version 1.2.0
+- Date du jour affichée en temps universel (UTC), avec la date de votre appareil quand elle diffère
+- Espace admin : les boutons d’imports lancent réellement la collecte
+
+### Version 1.1.0
+- Page Confidentialité : la mesure d’audience n’utilise aucun cookie (identifiant anonyme renouvelé chaque mois) ; statistiques effacées après 25 mois
+
+### Version 1.0.0
+- Première version officielle du site : Pouvoir d’achat VI (vue d’ensemble, historique avec PDF récapitulatif, grille des indemnités, comparaison entre pays, méthodologie)
+- Statistiques de visite : mesure d’audience installée sur le serveur du site, refusable à tout moment dans la page Confidentialité

@@ -235,6 +235,26 @@ Deux branches seulement :
 - Pour revenir à une version précédente : `sudo site-version vX.Y.Z` sur le serveur (`main` n'a pas besoin de bouger).
 - Le numéro de version est affiché en bas de chaque page.
 
+## Dernières versions
+
+<!-- journal:début -->
+### Version 1.9.10
+- Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt
+
+### Version 1.9.9
+- Maintenance : outils de construction et de tests du site mis à jour (avertissements GitHub sur Node.js 20 supprimés)
+
+### Version 1.9.8
+- Propositions : la limite des 12 heures tient aussi compte de la date, pour proposer une valeur pour un autre mois dans la même zone
+
+### Version 1.9.7
+- Propositions : la limite des 12 heures s’applique désormais par type de valeur et par zone, pour proposer des valeurs pour d’autres zones ou pour la part fixe ; mention « Déjà proposé » sur ce qui est en attente des 12 heures
+
+### Version 1.9.6
+- Espace admin : suppression définitive d’une proposition ; journal des requêtes rangé par jour de la requête, avec les imports lancés à la main signalés
+Journal complet : [CHANGELOG.md](CHANGELOG.md)
+<!-- journal:fin -->
+
 ## 6. Vie privée
 
 Le site republie des données publiques et recueille très peu de renseignements sur ses visiteurs : voir
