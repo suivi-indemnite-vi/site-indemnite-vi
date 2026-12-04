@@ -311,8 +311,6 @@ const NEWS=[
   {v:'1.0.0', d:'', items:['Première version officielle du site : Pouvoir d’achat VI (vue d’ensemble, historique avec PDF récapitulatif, grille des indemnités, comparaison entre pays, méthodologie)','Statistiques de visite : mesure d’audience installée sur le serveur du site, refusable à tout moment dans la page Confidentialité']},
 ];
 const ROADMAP=[
-  {t:'Priorité : affichage sur smartphone', items:[
-    ['Affichage optimisé pour smartphones','Toutes les pages pensées d’abord pour le téléphone : menus, tableaux, graphiques, carte et formulaires faciles à lire et à utiliser sur un petit écran.']]},
   {t:'Pouvoir d’achat VI : améliorations', items:[
     ['Comparer à ma zone','Chaque pays affiché en écart par rapport à votre zone (ex. « +12 % de plus qu’à Montréal »), sur la carte, dans le classement et dans le graphique de la comparaison entre pays.']]},
   {t:'Module Épargne en VI', items:[
