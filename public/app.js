@@ -1889,7 +1889,7 @@ function applyData(j,h){ D=j; H=h; CURRENT_PERIOD=j.currentPeriod;
 async function loadAdmin(){ const s=await getJson('/api/admin/session'); if(s.blockedUntil) return blockNow(s.blockedUntil);
   st.admin=!!s.admin; if(!st.admin){ st.hist=null; JL=null; return; }
   [JL, st.hist]=await Promise.all([getJson('/api/admin/journal'), getJson('/api/admin/historique')]); st.apiRowsC=null; st.curU=null; }
-async function reloadAll(){ const [j,h]=await Promise.all([getJson('/api/data'),getJson('/api/histo')]); applyData(j,h); await loadPropositions().catch(()=>{}); await loadAdmin(); render(); }
+async function reloadAll(){ const [j,h]=await Promise.all([getJson('/api/data?v='+Date.now()),getJson('/api/histo?v='+Date.now())]); applyData(j,h); await loadPropositions().catch(()=>{}); await loadAdmin(); render(); }
 Promise.all([getJson('/api/data'), getJson('/api/histo')])
   .then(async ([j,h])=>{ applyData(j,h); initProposals(); await loadPropositions().catch(()=>{}); await loadAdmin().catch(()=>{}); render(); })
   .catch(e=>{ if(e&&e.blocked) return blockNow(e.blocked.until); console.error(e); $('#app').innerHTML='<p>Impossible de charger les données. Réessayez dans un instant.</p>'; });
