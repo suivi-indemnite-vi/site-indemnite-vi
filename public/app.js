@@ -33,6 +33,40 @@ const toast = t=>{const e=document.createElement('div');e.className='toast';e.te
 const esc = s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const titleCase = z=>z.toLowerCase().replace(/(^|[\s(,-])([^\s(,-])/g,(m,a,b)=>a+b.toUpperCase());
 
+/* ---------- Smartphones : même contenu, agencement adapté (écran ≤ 640 px) ---------- */
+const MOB_Q = window.matchMedia('(max-width:640px)');
+const isMob = ()=>MOB_Q.matches;
+// Tableaux de lecture → fiches : chaque case reçoit le nom de sa colonne (affiché à gauche sur smartphone)
+function mobilize(root){
+  root.querySelectorAll('table.list:not([data-mob])').forEach(t=>{ t.dataset.mob='1';
+    if(t.matches('.ptab,.stab')||t.querySelector('.gdet')||t.closest('.cmptab')) return;
+    const hr=t.tHead?.rows; t.classList.add('mcard'); if(!hr||!hr.length) return;
+    const labs=[]; [...hr[hr.length-1].cells].forEach(c=>{ const s=c.cloneNode(true); s.querySelectorAll('br').forEach(b=>b.replaceWith(' · ')); const l=s.textContent.replace(/\s+/g,' ').trim(); for(let k=0;k<(c.colSpan||1);k++) labs.push(l); });
+    [...t.tBodies].forEach(b=>[...b.rows].forEach(r=>{ if(r.cells.length<2) return; let i=0; [...r.cells].forEach(c=>{ if(c.tagName==='TD'&&!c.hasAttribute('data-label')) c.dataset.label=labs[i]||''; i+=c.colSpan||1; }); })); });
+  // Historique (mois en colonnes) → une fiche par mois, la plus récente en haut ; toucher pour déplier
+  root.querySelectorAll('table.hist:not([data-mob])').forEach(t=>{ t.dataset.mob='1';
+    const ths=[...t.tHead.rows[0].cells].slice(1), rows=[...t.tBodies[0].rows], lab=i=>rows[i].cells[0].innerHTML;
+    const iTot=rows.findIndex(r=>/^Total \(€\)/.test(r.cells[0].textContent)), iPa=rows.length-2;
+    const cell=(i,j)=>rows[i]?.cells[j+1];
+    const cards=ths.map((th,j)=>`<details class="hcard${th.classList.contains('chg')?' chg':''}"><summary><span class="hm">${th.innerHTML}</span>
+      ${[iTot,iPa].filter(i=>i>=0&&cell(i,j)).map(i=>`<span class="hk"><span>${lab(i)}</span><span class="${cell(i,j).className}">${cell(i,j).innerHTML}</span></span>`).join('')}</summary>
+      <dl>${rows.map((r,i)=>{ const c=cell(i,j); if(!c) return ''; const sub=c.classList.contains('sub'); return `<dt${sub?' class="sub"':''}>${lab(i)}</dt><dd class="${c.className}">${c.innerHTML}</dd>`; }).join('')}</dl></details>`).reverse().join('');
+    const box=document.createElement('div'); box.className='hcards'; box.innerHTML=cards; (t.closest('.tscroll')||t).after(box); });
+}
+new MutationObserver(()=>mobilize($('#app'))).observe(document.getElementById('app'),{childList:true,subtree:true});
+// Passage ordinateur ↔ smartphone (rotation, fenêtre redimensionnée) : on redessine la page
+MOB_Q.addEventListener('change',()=>{ if(typeof render==='function') render(); });
+// Menu ☰
+document.addEventListener('click',e=>{ const b=e.target.closest('#menuBtn'); if(b){ const o=document.body.classList.toggle('menu-open'); b.setAttribute('aria-expanded',String(o)); return; }
+  if(e.target.closest('nav.main a')){ document.body.classList.remove('menu-open'); $('#menuBtn')?.setAttribute('aria-expanded','false'); } });
+// Petits graphiques : toucher (ou cliquer) affiche la valeur du point le plus proche
+document.addEventListener('click',e=>{ const sv=e.target.closest('svg.spark'); document.querySelectorAll('.sparktip').forEach(x=>x.remove()); if(!sv) return;
+  const pt=sv.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const m=sv.getScreenCTM(); if(!m) return; const p=pt.matrixTransform(m.inverse());
+  let best=null, bd=1e9; sv.querySelectorAll('circle').forEach(c=>{ const t=c.querySelector('title'); if(!t) return; const d=Math.abs(+c.getAttribute('cx')-p.x); if(d<bd){ bd=d; best=c; } });
+  if(!best) return; const host=sv.parentElement; if(getComputedStyle(host).position==='static') host.style.position='relative';
+  const r=best.getBoundingClientRect(), hr=host.getBoundingClientRect(), tip=document.createElement('div'); tip.className='maptip sparktip'; tip.textContent=best.querySelector('title').textContent;
+  host.appendChild(tip); const w=tip.offsetWidth; tip.style.left=Math.max(0,Math.min(hr.width-w,r.left-hr.left-w/2))+'px'; tip.style.top=Math.max(0,r.top-hr.top-tip.offsetHeight-8)+'px'; });
+
 /* ---------- Données ---------- */
 function canadaSeries(z){
   const s = D.canada[z]?.series; if(!s) return null;
@@ -209,6 +243,7 @@ document.addEventListener('click',e=>{ const b=e.target.closest('[data-mode]'); 
 /* ---------- Petit graphique SVG ---------- */
 function spark(points,{w=520,h=150,inv=false,label='',suffix='',markers=[]}={}){
   const pts=points.filter(p=>p.v!=null); if(pts.length<2) return '<p class="muted small">Pas assez de données.</p>';
+  if(isMob()){ w=360; h=Math.max(h,280); }   // smartphone : graphique plus haut que large
   const vs=pts.map(p=>p.v), mn=Math.min(...vs), mx=Math.max(...vs), pad=(mx-mn)*0.1||1;
   const lo=mn-pad, hi=mx+pad, L=44, R=12, T=10, B=24;
   const x=i=>L+(w-L-R)*i/(pts.length-1), y=v=>T+(h-T-B)*(1-(v-lo)/(hi-lo));
@@ -217,7 +252,7 @@ function spark(points,{w=520,h=150,inv=false,label='',suffix='',markers=[]}={}){
   const ticks=[lo+ (hi-lo)*0.15, (lo+hi)/2, hi-(hi-lo)*0.15];
   const last=pts[pts.length-1], first=pts[0], up=(last.v>=first.v)!==inv;
   const col=up?'var(--up)':'var(--down)';
-  return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(label)}">
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(label)}">
     ${ticks.map(t=>`<line x1="${L}" x2="${w-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end">${fmt(t,suffix?((hi-lo)<8?1:0):(t>100?1:4))}${suffix}</text>`).join('')}
     ${markers.map(mk=>{ const i=pts.findIndex(p=>p.m>=mk.m); if(i<=0) return ''; const xm=x(i).toFixed(1), right=i>pts.length*0.7;
       return `<line x1="${xm}" x2="${xm}" y1="${T}" y2="${h-B}" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="4 3"/>
@@ -248,6 +283,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.10.0', d:'', items:['Affichage optimisé pour les smartphones (iOS et Android, écran vertical) : menu compact ☰, tableaux présentés en fiches, historique mois par mois en fiches à déplier, grille avec détails à déplier, comparaison entre pays avec la liste avant la carte, graphiques plus hauts et valeurs au toucher, boutons et champs adaptés au doigt avec clavier numérique, espace admin compris ; mêmes informations qu’à l’ordinateur']},
   {v:'1.9.11', d:'', items:['Espace admin : heures du journal et de l’historique affichées à l’heure de Montréal ; journal des requêtes regroupé par passage (couleur, P1/P2), légende réécrite et détail de chaque requête, heure de dépôt des fichiers du Journal officiel', 'Espace admin : saisie manuelle des taux de change et de l’indice du coût de la vie, bouton pour retirer une saisie, étiquette « saisie admin » dans les données collectées ; bouton « Rétablir » retiré', 'Journal des requêtes et historique des modifications conservés 160 jours (durée indiquée dans l’espace admin)']},
   {v:'1.9.10', d:'', items:['Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt']},
   {v:'1.9.9', d:'', items:['Maintenance : outils de construction et de tests du site mis à jour (avertissements GitHub sur Node.js 20 supprimés)']},
@@ -450,7 +486,7 @@ V.remuneration = ()=>{
   // Une seule fenêtre de détail pour les 4 cases : le graphique suit la case cliquée, le tableau est toujours le même
   const drawer = st.drawer ? (()=>{
     const RANGES=[['12','12 derniers mois',13],['24','2 ans',25],['60','5 ans',61],['120','10 ans',121],['all','Depuis 2014',rows.length]];
-    const rg=RANGES.find(r=>r[0]===(st.drange||'24'));
+    const rg=RANGES.find(r=>r[0]===(st.drange||(isMob()?'12':'24')));
     const last=rows.slice(-rg[2]), k=st.drawer;
     const rangeSel=`<div class="field"><label for="drange">Période</label><select id="drange">${RANGES.map(r=>`<option value="${r[0]}" ${r===rg?'selected':''}>${r[1]}</option>`).join('')}</select></div>`;
     const city=(CPI_CITIES[z]||[zoneLabel(z)])[0], rel=(a,b)=>a!=null&&b!=null?a/b-1:null;
@@ -616,7 +652,7 @@ const cmpInk=c=>{ const x=d3.rgb(c); return (0.299*x.r+0.587*x.g+0.114*x.b)>150?
 
 V.comparaison = ()=>{
   const vk=CMP_VALS[st.cmpV]?st.cmpV:'eur', V=CMP_VALS[vk], ms=cmpMonths(), m=ms.includes(st.cmpM)?st.cmpM:cmpDefaultMonth(vk);
-  const end=ms.includes(st.cmpB)?st.cmpB:ms.at(-1), start=ms.includes(st.cmpA)?st.cmpA:(ms[Math.max(0,ms.indexOf(end)-23)]);
+  const end=ms.includes(st.cmpB)?st.cmpB:ms.at(-1), start=ms.includes(st.cmpA)?st.cmpA:(ms[Math.max(0,ms.indexOf(end)-(isMob()?11:23))]);
   const opt=(arr,v)=>arr.map(([k,l])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(l)}</option>`).join('');
   const monthsOpt=v=>[...ms].reverse().map(x=>`<option value="${x}" ${x===v?'selected':''}>${mlabel(x)}${x===CURRENT_MONTH?' · en cours':''}</option>`).join('');
   return `<section class="view"><h1>Comparaison entre pays</h1>
@@ -626,10 +662,10 @@ V.comparaison = ()=>{
     ${modeToggle()}</div>
   <p class="small muted" style="margin:0">${esc(V.help)}</p>
   <div class="panel cmpmap"><div class="phead" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h2 style="margin:0">${esc(V.l)} · ${mlabel(m)} · ${st.mode.toUpperCase()}</h2>
-    <span class="small muted">Molette ou boutons pour zoomer · glisser pour se déplacer</span></div>
+    <span class="small muted"><span class="hint-mouse">Molette ou boutons pour zoomer · glisser pour se déplacer</span><span class="hint-touch">Pincer ou boutons pour zoomer · glisser pour se déplacer · toucher un pays pour sa valeur</span></span></div>
     <div id="cmpMap" class="mapbox"><p class="muted" style="margin:0;padding:20px">Chargement de la carte…</p></div><div id="cmpLegend" class="maplegend"></div></div>
   <div class="panel"><div id="cmpTable"></div></div>
-  <div class="panel"><div class="phead" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-end"><h2 style="margin:0">Évolution dans le temps · ${esc(V.l)}</h2>
+  <div class="panel cmpevo"><div class="phead" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-end"><h2 style="margin:0">Évolution dans le temps · ${esc(V.l)}</h2>
     <div class="toolbar" style="margin:0">
       <div class="field"><label for="cmpA">Du</label><select id="cmpA">${monthsOpt(start)}</select></div>
       <div class="field"><label for="cmpB">Au</label><select id="cmpB">${monthsOpt(end)}</select></div>
@@ -659,8 +695,8 @@ async function mountComparaison(){
   const g=svg.append('g'); const tip=d3.select(box).append('div').attr('class','maptip').style('display','none');
   g.selectAll('path').data(feats).join('path').attr('d',path)
     .attr('fill',f=>iso[f.id]?color(iso[f.id].v):'var(--maprest)').attr('stroke','var(--mapline)').attr('stroke-width',0.4).attr('vector-effect','non-scaling-stroke')
-    .on('mousemove',(ev,f)=>{ const d=iso[f.id], [mx,my]=d3.pointer(ev,box);
-      tip.style('display','block').style('left',Math.min(mx+14,W-230)+'px').style('top',(my+12)+'px')
+    .on('mousemove click',(ev,f)=>{ const d=iso[f.id], [mx,my]=d3.pointer(ev,box);
+      tip.style('display','block').style('left',Math.max(0,Math.min(mx+14,W-230))+'px').style('top',(my+12)+'px')
         .html(d?`<strong>${esc(titleCase(d.p))}</strong><br>${d.arr.length>1?'Médiane : ':''}<strong>${cmpFmt(vk,d.v,d.dev)}</strong>${d.arr.length>1?'<br>'+d.arr.slice(0,6).map(o=>`<span class="small">${esc(zoneLabel(o.z.z))} : ${cmpFmt(vk,o.x.v,o.z.dev)}</span>`).join('<br>')+(d.arr.length>6?`<br><span class="small muted">+ ${d.arr.length-6} autre(s)</span>`:''):''}`:`<strong>${esc(f.properties.name)}</strong><br><span class="small muted">Pas de valeur</span>`); })
     .on('mouseleave',()=>tip.style('display','none'));
   const zoom=d3.zoom().scaleExtent([1,12]).translateExtent([[0,0],[W,Hh]]).on('zoom',ev=>g.attr('transform',ev.transform));
@@ -688,7 +724,7 @@ async function mountComparaison(){
 
 function cmpDrawChart(rebuildPick=true){
   const vk=CMP_VALS[st.cmpV]?st.cmpV:'eur', V=CMP_VALS[vk], ms=cmpMonths(), D2=cmpData();
-  const end=ms.includes(st.cmpB)?st.cmpB:ms.at(-1); let start=ms.includes(st.cmpA)?st.cmpA:ms[Math.max(0,ms.indexOf(end)-23)]; if(start>end) start=end;
+  const end=ms.includes(st.cmpB)?st.cmpB:ms.at(-1); let start=ms.includes(st.cmpA)?st.cmpA:ms[Math.max(0,ms.indexOf(end)-(isMob()?11:23))]; if(start>end) start=end;
   const months=ms.filter(x=>x>=start&&x<=end);
   const series=D2.zones.map(z=>{ const raw=months.map(m=>{ const r=z.by[m]; const v=r?V.at(r):null; return V.skipEur&&z.dev==='EUR'?null:v; });
     const b=V.base100?raw.find(v=>v!=null&&v!==0):null; const pts=months.map((m,i)=>({m, v:raw[i]==null?null:(V.base100?raw[i]/b*100:raw[i])}));
@@ -706,15 +742,15 @@ function cmpDrawChart(rebuildPick=true){
     <div class="cmppicklist">${[...series].sort((a,b)=>b.lastRaw-a.lastRaw).filter(s=>!q||(zoneLabel(s.z.z)+' '+s.z.pays).toLowerCase().includes(q)).map(s=>`<label><input type="checkbox" data-cmpz="${esc(s.z.z)}" ${sel.has(s.z.z)?'checked':''}><span class="pn">${esc(zoneLabel(s.z.z))}</span><span class="pv num">${cmpFmt(vk,s.lastRaw,s.z.dev)}</span></label>`).join('')}</div>`;
     const nl=$('#cmpPick .cmppicklist'); if(nl) nl.scrollTop=keepTop; }
   // Graphique
-  const box=$('#cmpChart'); box.innerHTML=''; const W=box.clientWidth||900, Hh=440, M={l:58,r:16,t:14,b:34};
+  const box=$('#cmpChart'); box.innerHTML=''; const mob=isMob(), W=box.clientWidth||900, Hh=mob?Math.round(W*1.3):440, M={l:mob?46:58,r:mob?10:16,t:14,b:34};
   if(!shown.length){ box.innerHTML=`<div class="cmpempty" style="height:${Hh}px"><span class="small muted">Aucun pays sélectionné</span></div>`; $('#cmpChartLegend').innerHTML=''; $('#cmpNote').innerHTML=''; return; }
   const svg=d3.select(box).append('svg').attr('viewBox',`0 0 ${W} ${Hh}`).attr('class','chartsvg');
   const all=shown.flatMap(s=>s.pts.filter(p=>p.v!=null).map(p=>p.v)); let lo=Math.min(...all), hi=Math.max(...all); const LOG=!!V.base100&&lo>0;   // évolutions (base 100) : échelle logarithmique, chaque doublement a la même hauteur
   if(LOG){ const f=Math.pow(hi/lo,0.05)||1.05; lo/=f; hi*=f; } else { const pad=(hi-lo||Math.abs(hi)||1)*0.06, allPos=lo>=0; lo-=pad; hi+=pad; if(allPos&&lo<0) lo=0; }
   const x=d3.scalePoint().domain(months).range([M.l,W-M.r]), y=(LOG?d3.scaleLog():d3.scaleLinear()).domain([lo,hi]).range([Hh-M.b,M.t]);
-  const yt=d3.range(7).map(k=>LOG?Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*k/6):lo+(hi-lo)*k/6);
+  const NY=mob?4:6, yt=d3.range(NY+1).map(k=>LOG?Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*k/NY):lo+(hi-lo)*k/NY);
   svg.append('g').selectAll('line').data(yt).join('line').attr('x1',M.l).attr('x2',W-M.r).attr('y1',d=>y(d)).attr('y2',d=>y(d)).attr('class','grid');
-  const xi=months.length<=6?months:d3.range(6).map(k=>months[Math.round(k*(months.length-1)/5)]);
+  const NX=mob?3:6, xi=months.length<=NX?months:d3.range(NX).map(k=>months[Math.round(k*(months.length-1)/(NX-1))]);
   svg.append('g').selectAll('line').data(xi).join('line').attr('x1',d=>x(d)).attr('x2',d=>x(d)).attr('y1',M.t).attr('y2',Hh-M.b).attr('class','grid');
   svg.append('g').selectAll('text').data(yt).join('text').attr('x',M.l-6).attr('y',d=>y(d)+4).attr('text-anchor','end').attr('class','axis').text(d=>fmt(d,V.base100?(d>=1000?0:1):0));
   svg.append('g').selectAll('text').data(xi).join('text').attr('x',d=>x(d)).attr('y',Hh-M.b+18).attr('text-anchor',(d,i)=>xi.length>1&&i===0?'start':xi.length>1&&i===xi.length-1?'end':'middle').attr('class','axis').text(d=>mlabel(d));
@@ -728,12 +764,12 @@ function cmpDrawChart(rebuildPick=true){
   const hover=svg.append('line').attr('class','hoverline').attr('y1',M.t).attr('y2',Hh-M.b).style('display','none');
   const tip=d3.select(box).append('div').attr('class','maptip').style('display','none');
   svg.append('rect').attr('x',M.l).attr('y',M.t).attr('width',W-M.l-M.r).attr('height',Hh-M.t-M.b).attr('fill','transparent')
-    .on('mousemove',ev=>{ const [mx,my]=d3.pointer(ev); const i=Math.max(0,Math.min(months.length-1,Math.round((mx-M.l)/((W-M.l-M.r)/Math.max(1,months.length-1))))), mm=months[i];
+    .style('touch-action','pan-y').on('mousemove pointerdown pointermove',ev=>{ const [mx,my]=d3.pointer(ev); const i=Math.max(0,Math.min(months.length-1,Math.round((mx-M.l)/((W-M.l-M.r)/Math.max(1,months.length-1))))), mm=months[i];
       hover.style('display',null).attr('x1',x(mm)).attr('x2',x(mm));
       const rows=shown.map(s=>({s,v:s.pts[i].v})).filter(o=>o.v!=null).sort((a,b)=>b.v-a.v);
       const bx=box.getBoundingClientRect(), px=(x(mm)/W)*bx.width;
-      tip.style('display','block').style('left',(px>bx.width/2?px-250:px+14)+'px').style('top','8px')
-        .html(`<strong>${mlabel(mm)}</strong><br>${rows.slice(0,14).map(o=>`<span class="dot" style="background:${col.get(o.s.z.z)}"></span>${esc(zoneLabel(o.s.z.z))} : <strong>${V.base100?fmt(o.v,1):fmt(o.v,2)+' €'}</strong>`).join('<br>')}${rows.length>14?`<br><span class="small muted">+ ${rows.length-14} autre(s)</span>`:''}`); })
+      const NT=mob?8:14; tip.style('display','block').style('left',Math.max(0,Math.min(bx.width-(mob?200:250),px>bx.width/2?px-250:px+14))+'px').style('top','8px')
+        .html(`<strong>${mlabel(mm)}</strong><br>${rows.slice(0,NT).map(o=>`<span class="dot" style="background:${col.get(o.s.z.z)}"></span>${esc(zoneLabel(o.s.z.z))} : <strong>${V.base100?fmt(o.v,1):fmt(o.v,2)+' €'}</strong>`).join('<br>')}${rows.length>NT?`<br><span class="small muted">+ ${rows.length-NT} autre(s)</span>`:''}`); })
     .on('mouseleave',()=>{ hover.style('display','none'); tip.style('display','none'); });
   // Note propre au taux de change
   const top=[...shown].sort((a,b)=>b.last-a.last)[0];
@@ -746,6 +782,7 @@ function cmpDrawChart(rebuildPick=true){
   $('#cmpChartLegend').innerHTML=shown.map(s=>`<span class="lg" data-lgz="${esc(s.z.z)}"><span class="dot" style="background:${col.get(s.z.z)}"></span>${esc(zoneLabel(s.z.z))}</span>`).join('');
   $('#cmpChartLegend').onmouseover=e=>{ const t=e.target.closest('[data-lgz]'); if(!t) return; svg.selectAll('.ser').style('opacity',function(){ return this.dataset.z===t.dataset.lgz?1:0.12; }); };
   $('#cmpChartLegend').onmouseout=()=>svg.selectAll('.ser').style('opacity',1);
+  $('#cmpChartLegend').onclick=e=>{ const t=e.target.closest('[data-lgz]'); const on=t&&st.cmpLg!==t.dataset.lgz; st.cmpLg=on?t.dataset.lgz:null; svg.selectAll('.ser').style('opacity',function(){ return !on||this.dataset.z===t.dataset.lgz?1:0.12; }); };   // toucher : mettre une courbe en avant
 }
 V.historique = ()=>{
   const z=st.zone, series0=seriesFor(z);
@@ -859,7 +896,7 @@ V.pays = ()=>{
     const modes=`<span class="small muted">Fixe</span> ${fixePill}<br><span class="small muted">Géo</span> <span class="pill ${fc}">${fl}</span>`;
     const srcs=`<span class="muted">Fixe :</span> ${fixeLinks(CURRENT_MONTH,true)}<br><span class="muted">Géo :</span> ${x.comm?`communauté (${communityNote})`:docLinks(x.docs)}${x.old?`<br><span class="pill mid">ancien</span> montant du ${d1(lastArrete().effet.slice(0,7))}`:''}`;
     return `<tr><td><span class="zname">${esc(titleCase(x.z))}</span> ${icons(x.z)}
-      <span class="show-sm"><br><span class="small muted">Part fixe ${fmt(fixe)} €</span><br>${modes}<br><span class="small">${srcs}</span></span></td>
+      <details class="show-sm gdet"><summary>Détails : part fixe, mode de calcul, sources</summary><div><span class="small muted">Part fixe ${fmt(fixe)} €</span><span>${modes}</span><span class="small">${srcs}</span></div></details></td>
     <td class="r num hide-sm">${fmt(fixe)} €</td><td class="r num">${fmt(x.geo)} €</td><td class="r num"><strong>${fmt(fixe+x.geo)} €</strong></td>
     <td class="hide-sm" style="white-space:nowrap">${modes}</td><td class="hide-sm small">${srcs}</td></tr>`}).join('')}
   </tbody></table>
@@ -916,7 +953,7 @@ V.proposer = ()=>{
     ${fixe?'<div class="field"><label>Zone</label><div class="pbox muted">Toutes les zones (part fixe identique partout)</div></div>':`<div class="field"><label for="pzone">Zone</label><select id="pzone">${Object.entries(D.canada).map(([k,v])=>`<option value="${esc(k)}" ${k===z?'selected':''}>${esc(v.label)}${dejaPropose('geo',k,sel)?' · déjà proposé':''}</option>`).join('')}</select></div>`}
     <div class="field"><label for="pmonth">Valable à partir du 1er</label><select id="pmonth">${months.slice().reverse().map(m=>`<option value="${m}" ${m===sel?'selected':''}>${mlabel(m)}${m===CURRENT_MONTH?' · mois en cours':m>CURRENT_MONTH?' · à venir':''}${!fixe&&/-(01|04|07|10)$/.test(m)?' · début de trimestre':''}${official(m)?' · arrêté publié':''}${dejaPropose(fixe?'fixe':'geo',z,m)?' · déjà proposé':''}</option>`).join('')}</select></div>
     <p class="note small pfull" style="margin:0">Valeur précédente : <strong class="num">${fmt(ref.geo)} €</strong> de ${label.toLowerCase()}${fixe?' (identique pour toutes les zones)':''}, valable depuis le <strong>${d1(ref.m)}</strong>. Une variation en % se calcule toujours par rapport à cette valeur datée.${fixe?' La part fixe change rarement, à n\'importe quelle date.':''}</p>
-    <div class="field"><label for="pval">${st.pm==='pct'?'Variation (%) par rapport au '+d1(ref.m):label+' (€)'}</label><input type="number" id="pval" step="0.01" placeholder="${st.pm==='pct'?(fixe?'ex. 1,50':'ex. 0,71'):(fixe?'ex. 784,46':'ex. 1889,73')}" data-ref="${ref.geo}" data-refm="${ref.m}"></div>
+    <div class="field"><label for="pval">${st.pm==='pct'?'Variation (%) par rapport au '+d1(ref.m):label+' (€)'}</label><input type="number" inputmode="decimal" id="pval" step="0.01" placeholder="${st.pm==='pct'?(fixe?'ex. 1,50':'ex. 0,71'):(fixe?'ex. 784,46':'ex. 1889,73')}" data-ref="${ref.geo}" data-refm="${ref.m}"></div>
     <div class="field"><label>Calculé automatiquement</label><output id="pcalc" class="num pbox">—</output></div>
     <div class="field"><label for="psrc">Source ou justificatif (facultatif)</label><input type="text" id="psrc" maxlength="300" placeholder="Lien vers l'arrêté, bulletin, commentaire…"></div>
     <div class="field"><label>Vérification anti-robot</label>${captcha('pcap')}</div>
@@ -1115,7 +1152,7 @@ function adminManual(){
       : `<span><strong>Aucune valeur</strong> (${what}) en ${mlabel(mf.m)} : la saisie créera la valeur.</span>`}${t==='fx'||t==='cpi'?'<span class="muted">Une valeur saisie ici reste en place : la récupération automatique ne l’écrase pas.</span>':''}</div>
     ${(()=>{ const inf=mInfo(t,k,mf.m); if(!inf.ready||inf.admin==null) return '';
       return `<div class="note small" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>Valeur saisie par l’admin : <strong class="num">${mUnit(t,inf.admin)}</strong>. Si vous la retirez, ${inf.source!=null?`la valeur de la source (<strong class="num">${mUnit(t,inf.source)}</strong>) reprendra sa place.`:'<strong class="down">aucune valeur de source : ce mois restera sans valeur.</strong>'}</span><button class="btn ghost" type="button" id="mretire">Retirer ma saisie</button></div>`; })()}
-    <div class="row"><div class="field"><label for="mval">${lab}</label><input type="text" id="mval" placeholder="${ph}"></div>
+    <div class="row"><div class="field"><label for="mval">${lab}</label><input type="text" inputmode="decimal" id="mval" placeholder="${ph}"></div>
       <div class="field"><label for="msrc">Source (lien ou référence)</label><input type="text" id="msrc" placeholder="${srcPh}"></div></div>
     <div><button class="btn" type="submit">Enregistrer</button></div></form>`;
 }
@@ -1740,7 +1777,7 @@ document.addEventListener('click',e=>{ const a=e.target.closest?.('a[href^="/"]'
 function render(){
   const v=vueCourante(); const view=V[v]?v:'accueil';
   const inModule=['remuneration','historique','pays','comparaison','proposer','methodo','indices'].includes(view);
-  $('#modnav').hidden=!inModule;
+  $('#modnav').hidden=!inModule; const mb=$('#menuBtn'); if(mb){ mb.hidden=!inModule; mb.setAttribute('aria-expanded','false'); } document.body.classList.remove('menu-open');
   const mn=inModule?'Pouvoir d’achat VI':view==='admin-pouvoir'?'Administration · Pouvoir d’achat VI':view==='admin-stats'?'Administration · Statistiques':view==='admin-messages'?'Administration · Messages':view==='admin'?'Administration':view==='roadmap'?'Nouveautés et feuille de route':view==='dons'?'Dons pour l’hébergement':'';
   $('#modname').textContent=mn; $('#modname').hidden=!mn;
   $('#statusbar').innerHTML = inModule ? statusBar() : '';
