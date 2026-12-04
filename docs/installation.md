@@ -41,7 +41,8 @@ Le script :
 5. crée le fichier `/opt/indemnite/.env` (lisible par root seulement) avec des secrets générés automatiquement ; le
    mot de passe admin n'y est jamais écrit en clair (empreinte Argon2) ;
 6. démarre la base, applique les migrations, charge les données publiques (site et aperçu), démarre le site ;
-7. programme les tâches : mise en ligne 04 h 17 UTC, aperçu toutes les 5 min, collecte 16 h 37 UTC, sauvegarde 03 h 47 UTC ;
+7. programme les tâches : mise en ligne 04 h 17 UTC, aperçu toutes les 5 min, collecte et ménage 16 h 37 UTC, sauvegarde 03 h 47 UTC (le serveur
+   redémarre à 04 h 47 UTC seulement si une mise à jour de sécurité l'exige) ;
 8. affiche un résumé (adresses du site, de l'aperçu, de l'espace admin).
 
 Il peut être relancé sans risque : la configuration et les données existantes sont conservées.
@@ -63,7 +64,8 @@ Pris en compte en une minute environ, sans redémarrage. Sans ce fichier, le sit
 |---|---|
 | `site-etat` (demande les droits d’dministrateur tout seul) | conteneurs, tâches programmées, dernières sauvegardes, espace disque |
 | `site-version` | version en ligne et versions disponibles |
-| `sudo site-version v1.4.1` | remettre une version précise |
+| `sudo site-version vX.Y.Z` | installer ou remettre une version précise |
+| `site-sauvegarde` | sauvegarde immédiate en une archive, prête à télécharger (voir plus bas) |
 | `site-mdp-admin` | choisir un nouveau mot de passe pour l'espace admin (oubli) |
 | `site-mdp-apercu` | choisir un nouveau mot de passe pour l'aperçu privé |
 | `site-visites` (ou `site-visites 100 7` : 100 pages, 7 jours) | dernières pages vues et réseaux les plus actifs, adresses IP **tronquées** (journal gardé 30 jours) |

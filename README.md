@@ -9,6 +9,17 @@ partir de **données publiques uniquement** (Journal officiel, Légifrance, BCE,
 - Aucune donnée personnelle dans ce dépôt (documents et secrets refusés par `.githooks/pre-commit` et par les tests).
 - Licence MIT.
 
+## Fonctionnalités
+
+- **Pouvoir d'achat VI** : indemnité actuelle par zone (VIE et VIA), conversion au taux de la BCE, coût de la vie, historique depuis 2014,
+  grille des indemnités, comparaison entre pays (carte, classement, évolution), export CSV et PDF, méthodologie et sources.
+- **Communauté** : proposition de valeurs d'indemnité et votes (enregistrés par le serveur, sans compte, protégés par une vérification
+  anti-robot hébergée sur le serveur), validation par l'administrateur ; formulaire de contact.
+- **Espace admin** : journal des requêtes de collecte (avec les imports lancés à la main), historique des modifications, saisie contrôlée,
+  modération et suppression des propositions, messages reçus, statistiques de visite.
+- **Exploitation** : une adresse par page (référencement), mises à jour automatiques de nuit avec retour arrière, aperçu privé,
+  sauvegardes nocturnes et à la demande.
+
 ## Aperçu
 
 Captures d'une installation de démonstration (réglages neutres : le nom affiché vient de `config-site/site.json`).
@@ -133,6 +144,10 @@ Tâches automatiques, lançables aussi à la main :
 | `sudo /usr/local/lib/collecte.sh` | collecte des données (BCE, Statistique Canada, Journal officiel, Légifrance), site et aperçu | chaque jour, 16 h 37 UTC |
 | `sudo /usr/local/lib/apercu.sh` | met à jour l'aperçu si une version « en préparation » est disponible | toutes les 5 minutes |
 
+Autres opérations automatiques : le **ménage** accompagne la collecte quotidienne (messages de contact effacés après 60 jours, propositions
+anciennes retirées, empreintes des votes effacées après 30 jours, journal des requêtes gardé 12 mois), le **redémarrage** du serveur se fait à
+04 h 47 UTC seulement si une mise à jour de sécurité d'Ubuntu l'exige, et les journaux du serveur tournent chaque semaine (8 semaines gardées).
+
 ### Vérifier les dernières mises à jour
 
 | Commande (sur le serveur) | Ce qu'elle montre |
@@ -195,6 +210,8 @@ Sur l'ordinateur de développement : `git remote set-url origin https://github.c
 | `scripts/` | chargement des données, collecte, migrations |
 | `data/` | données publiques de départ (historique reconstitué à partir du Journal officiel) |
 | `deploy/` | installation et mises à jour du serveur, sauvegardes, tâches programmées |
+| `content/` | gabarit des pages du site (généré à partir de la maquette) |
+| `.github/` | tests automatiques et publication des versions |
 | `docs/` | guides (installation, PISTE) et évaluation de la vie privée |
 | `tests/` | tests automatiques |
 

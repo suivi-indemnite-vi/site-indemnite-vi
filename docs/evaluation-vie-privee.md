@@ -1,6 +1,6 @@
 # Évaluation des facteurs relatifs à la vie privée
 
-Site « Infos publiques sur les volontaires internationaux » — version du 26/11/2026.
+Site « Infos publiques sur les volontaires internationaux » — version du 03/12/2026.
 Document tenu par l'éditeur du site, à mettre à jour à chaque changement important (nouvelle collecte, nouvel
 hébergeur, nouvelle fonctionnalité). Il n'est pas un avis juridique.
 
@@ -25,8 +25,8 @@ les visiteurs situés dans l'UE) et recommandations de la **CNIL** sur la mesure
 | Donnée | Pourquoi | Obligatoire ? | Durée |
 |---|---|---|---|
 | **Mesure d'audience** (Umami, sur le serveur du site) : **aucun cookie** ; identifiant anonyme calculé à partir de l'adresse IP et du navigateur brouillés (non conservés), renouvelé chaque mois ; réseau d'origine **tronqué** (IPv4 /16, IPv6 /32 : indique le fournisseur, pas la personne) ; pages vues, pays, type d'appareil, actions « Visiteur actif » (temps passé + interaction) | statistiques de fréquentation (visiteurs qui reviennent dans le mois), sans savoir qui est la personne | non : refusable à tout moment depuis la page Confidentialité | statistiques 25 mois (effacement automatique chaque nuit au-delà) |
-| **Protection du site** : cookie technique aléatoire et informations techniques rendues non identifiantes | empêcher les votes multiples et bloquer les tentatives d'intrusion | oui, uniquement pour voter, proposer une valeur ou se connecter à l'espace admin | 30 jours |
-| **Propositions et votes** : valeur proposée, source facultative ; pour les votes et la limite d'envoi, cookie et adresse IP rendus non identifiants (empreintes) | valeurs proposées par les visiteurs et leurs votes, sans lien avec une identité ; empêcher les envois et votes en masse | non, à l'initiative du visiteur | propositions : jusqu'à 6 mois (rejetées : 3 mois) ; empreintes des votes effacées après 30 jours ; limite d'envoi : 12 h |
+| **Protection du site** : cookie technique aléatoire (30 jours), cookie de 1 heure posé après la vérification anti-robot (pour voter sans la refaire à chaque vote) et informations techniques rendues non identifiantes | empêcher les votes multiples et bloquer les tentatives d'intrusion | oui, uniquement pour voter, proposer une valeur ou se connecter à l'espace admin | 30 jours |
+| **Propositions et votes** : valeur proposée, source facultative ; pour les votes et la limite d'envoi, cookie et adresse IP rendus non identifiants (empreintes) | valeurs proposées par les visiteurs et leurs votes, sans lien avec une identité ; empêcher les envois et votes en masse | non, à l'initiative du visiteur | propositions : jusqu'à 6 mois (rejetées : 3 mois), supprimables à tout moment par l'administrateur ; empreintes des votes effacées après 30 jours ; limite d'envoi : 12 h par type de valeur, zone et date |
 | **Formulaire de contact** : message, adresse email **facultative** (aucun identifiant du visiteur n'est enregistré avec le message) ; pour limiter l'envoi à 1 message / 12 h : cookie et adresse IP rendus non identifiants (empreintes), effacés après 12 h | répondre au visiteur s'il le souhaite ; empêcher les envois en masse | non, à l'initiative du visiteur | message : 60 jours (effacement automatique) ; empreintes : 12 h |
 | **Journaux techniques** du serveur, adresses IP rendues non identifiantes | sécurité et dépannage | oui | 30 jours |
 
@@ -84,10 +84,11 @@ et notification à l'autorité européenne compétente sous 72 heures si des vis
 ## 7. Révision
 
 À revoir :
-- avant l'ouverture des propositions, des votes et du formulaire de contact ;
+- à chaque nouvelle fonctionnalité qui recueille des données (propositions, votes et formulaire de contact : ouverts depuis les versions 1.4 et 1.8) ;
 - en cas de changement d'hébergeur ou de lieu de stockage des sauvegardes ;
 - au moins une fois par an.
 
 | Date | Changement |
 |---|---|
 | 26/11/2026 | Première version (serveur au Québec) |
+| 03/12/2026 | Mise à jour : propositions, votes et contact ouverts ; cookie de vote de 1 h ; limite d'envoi par type, zone et date ; suppression d'une proposition par l'administrateur |
