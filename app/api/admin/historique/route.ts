@@ -5,8 +5,12 @@ import { guardAdmin } from '@/lib/admin-api';
 export const dynamic = 'force-dynamic';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-const p2 = (n: number) => String(n).padStart(2, '0');
-const atFr = (d: Date) => `${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
+const MTL = new Intl.DateTimeFormat('fr-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+/** Date et heure de Montréal, « JJ/MM/AAAA HH:MM » */
+const atFr = (d: Date) => {
+  const g = Object.fromEntries(MTL.formatToParts(d).map((x) => [x.type, x.value]));
+  return `${g.day}/${g.month}/${g.year} ${g.hour}:${g.minute}`;
+};
 
 /** Historique des modifications (ajout seul), au format attendu par l'interface admin */
 export async function GET(req: Request) {

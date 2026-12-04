@@ -248,7 +248,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
-  {v:'1.9.10', d:'', items:['Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt']},
+  {v:'1.9.10', d:'', items:['Espace admin : le texte « Journal » montre toujours la dernière récupération de chaque source ; heures du journal et de l’historique affichées à l’heure de Montréal ; journal des requêtes numéroté (1/5…) et expliqué, valeurs du coût de la vie du mois le plus récent au plus ancien ; nettoyage du code et du dépôt']},
   {v:'1.9.9', d:'', items:['Maintenance : outils de construction et de tests du site mis à jour (avertissements GitHub sur Node.js 20 supprimés)']},
   {v:'1.9.8', d:'', items:['Propositions : la limite des 12 heures tient aussi compte de la date, pour proposer une valeur pour un autre mois dans la même zone']},
   {v:'1.9.7', d:'', items:['Propositions : la limite des 12 heures s’applique désormais par type de valeur et par zone, pour proposer des valeurs pour d’autres zones ou pour la part fixe ; mention « Déjà proposé » sur ce qui est en attente des 12 heures']},
@@ -1033,7 +1033,7 @@ function checkVal(type,raw,perGot,perOk){
 }
 const hSortKey=a=>{ const m=/^(\d\d)\/(\d\d)\/(\d{4})(?: (\d\d:\d\d))?/.exec(a)||[]; return (m[3]||'')+(m[2]||'')+(m[1]||'')+(m[4]||'00:00'); };
 function initHist(){ if(!st.hist) st.hist=[]; st.ovr=st.ovr||{}; }   // l'historique vient du serveur (/api/admin/historique)
-function histAdd(e){ initHist(); st.hist.unshift({at:atFr(new Date().toISOString().slice(0,16).replace('T',' ')), who:'admin', ...e}); }
+function histAdd(e){ initHist(); st.hist.unshift({at:atFr(new Date().toISOString()), who:'admin', ...e}); }
 function adminHistory(){
   initHist();
   const hf=st.hf||{}, N=hf.n||'30';
@@ -1107,14 +1107,17 @@ const AF_KEY='apiLogFilters';
 function apiFilters(){ if(!st.apf){ st.apf={}; try{ st.apf=JSON.parse(localStorage.getItem(AF_KEY)||'{}')||{}; }catch(e){} } return st.apf; }
 function apiSave(){ try{ localStorage.setItem(AF_KEY, JSON.stringify(st.apf)); }catch(e){} }
 const dfr=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'—';
-const atFr=a=>dfr(a)+' '+a.slice(11,16);
+// Les heures enregistrées sont en UTC ; l'espace admin les affiche à l'heure de Montréal (hiver UTC−5, été UTC−4)
+const MTLF=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const mtl=a=>MTLF.format(new Date(a.replace(' ','T').slice(0,19)+(a.length<=16?':00':'')+'Z'));   // « AAAA-MM-JJ HH:MM »
+const atFr=a=>{ const m=mtl(a); return dfr(m.slice(0,10))+' '+m.slice(11,16); };
 const allZ=()=>[...Object.keys(D.canada),...Object.keys(H.zones||{})].filter((z,i,a)=>a.indexOf(z)===i);
 function curUsers(){ if(st.curU) return st.curU; const u={}; allZ().forEach(z=>{ const s=seriesFor(z), d=s&&s.length?s[s.length-1].dev:null; if(d&&d!=='EUR') (u[d]=u[d]||[]).push(zoneLabel(z)); }); return st.curU=u; }
 /* Une ligne = une valeur récupérée, ou une requête sans valeur (rien de nouveau, échec) */
 function apiRows(){
   if(st.apiRowsC) return st.apiRowsC; const R=[], U=curUsers();
   for(const e of (JL?JL.entries:[])){
-    const day=e.at.slice(0,10);   // jour de la requête : le journal liste des requêtes (la date des données est dans la ligne)
+    const day=mtl(e.at).slice(0,10);   // jour de la requête : le journal liste des requêtes (la date des données est dans la ligne)
     const manuel=e.logs.some(l=>/à la main depuis l’espace admin/.test(l[2]||''));
     const vn=e.type==='cpi'?e.values.length:1;
     const vals=e.values.map((v,i)=>({v,i}));
@@ -1148,7 +1151,7 @@ function importLog(){
     L.push(bad?`<span class="down">${atFr(bad.at)} — Journal officiel : échec, ${esc(bad.err||'')}</span>`:`${atFr(jo[0].at)} — Journal officiel : ${files.length} fichier${files.length>1?'s':''} lu${files.length>1?'s':''}${files.length?` (${dfr(files[0].concerne)}${files.length>1?` → ${dfr(files[files.length-1].concerne)}`:''})`:''}, ${jo.some(e=>e.values.length)?'arrêté trouvé et appliqué':'aucun nouvel arrêté'}`); }
   const lf=runOf('Légifrance'), lfBad=lf.find(e=>e.status==='fail'), pfc=lf.find(e=>e.title==='Calcul de la part fixe');
   if(lf.length) L.push(lfBad?`<span class="down">${atFr(lfBad.at)} — Légifrance : échec, ${esc(lfBad.err||'')}</span>`:`${atFr(lf[0].at)} — Légifrance : ${Math.max(0,lf.length-2)} textes de la part fixe lus${pfc&&pfc.values[0]?`, part fixe recalculée = ${fmt(pfc.values[0].v)} € (${pfc.status==='none'?'identique':'modifiée'})`:''}`);
-  return L.map(x=>`<li>${x} <span class="small">(heures UTC)</span></li>`).join('');
+  return L.map(x=>`<li>${x} <span class="small">(heure de Montréal)</span></li>`).join('');
 }
 function adminApiLog(){
   if(!JL) return `<div class="panel"><h2>Journal des requêtes</h2><p class="muted" style="margin:0">Journal non chargé.</p></div>`;
@@ -1174,9 +1177,9 @@ function adminApiLog(){
   const ghtml=keys.slice(0,glim).map(k=>{ const rs=groups.get(k), nb=new Set(rs.filter(bad).map(r=>r.e.id)).size, gk=g+'|'+k, open=st.apiOpen&&st.apiOpen[gk]!=null?st.apiOpen[gk]:(nb>0||keys.length<=4||!!q), lim=more[gk]?rs.length:10;
     const sub=g==='zone'&&rs[0].zsub?` <span class="small muted">· ${esc(rs[0].zsub)}</span>`:'';
     return `<details class="apizone" data-ak="${esc(gk)}" ${open?'open':''}><summary><strong>${esc(k)}</strong>${sub} <span class="small muted">· ${rs.length} ligne${rs.length>1?'s':''}</span> ${nb?`<span class="pill bad">${nb} échec${nb>1?'s':''}</span>`:''}</summary>
-      <div class="tscroll"><table class="list apitab"><tbody>${rs.slice(0,lim).map(r=>{ const id=r.e.id+'.'+(r.v?r.i:'x'); return `<tr class="apirow${bad(r)?' apifail':''}" data-apid="${id}"><td class="num small">${dd[id]?'▾':'▸'} ${g==='date'?r.e.at.slice(11,16):dfr(r.day)}</td><td class="small">${g==='type'?esc(r.zone):esc(API_TYPES[r.e.type])}${g!=='type'&&g!=='zone'?' · '+esc(r.zone):''}${r.e.steps>1?` <span class="pill step" title="Requête ${r.e.step} sur ${r.e.steps} de ce passage pour cette source">${r.e.step}/${r.e.steps}</span>`:''}${r.vn>1?` <span class="pill step" title="Valeur ${r.vi+1} sur ${r.vn} reçues par cette requête">valeur ${r.vi+1}/${r.vn}</span>`:''}</td><td>${r.e.status==='fail'?'<strong class="down">Non récupérée</strong>':val(r)}</td><td>${r.manuel?'<span class="pill" title="Lancé avec un bouton d’import de l’espace admin">Import manuel</span> ':''}${pill(r.status)}</td></tr>${dd[id]?det(r):''}`; }).join('')}</tbody></table></div>
+      <div class="tscroll"><table class="list apitab"><tbody>${rs.slice(0,lim).map(r=>{ const id=r.e.id+'.'+(r.v?r.i:'x'); return `<tr class="apirow${bad(r)?' apifail':''}" data-apid="${id}"><td class="num small">${dd[id]?'▾':'▸'} ${g==='date'?mtl(r.e.at).slice(11,16):dfr(r.day)}</td><td class="small">${g==='type'?esc(r.zone):esc(API_TYPES[r.e.type])}${g!=='type'&&g!=='zone'?' · '+esc(r.zone):''}${r.e.steps>1?` <span class="pill step" title="Requête ${r.e.step} sur ${r.e.steps} de ce passage pour cette source">${r.e.step}/${r.e.steps}</span>`:''}${r.vn>1?` <span class="pill step" title="Valeur ${r.vi+1} sur ${r.vn} reçues par cette requête">valeur ${r.vi+1}/${r.vn}</span>`:''}</td><td>${r.e.status==='fail'?'<strong class="down">Non récupérée</strong>':val(r)}</td><td>${r.manuel?'<span class="pill" title="Lancé avec un bouton d’import de l’espace admin">Import manuel</span> ':''}${pill(r.status)}</td></tr>${dd[id]?det(r):''}`; }).join('')}</tbody></table></div>
       ${rs.length>10?`<button class="linkbtn small" type="button" data-apmore="${esc(gk)}">${more[gk]?'Réduire':'Afficher les '+(rs.length-10)+' autres'}</button>`:''}</details>`; }).join('');
-  return `<div class="panel"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">Journal des requêtes</h2><span class="small muted">Passage réel du ${atFr(JL.run.start)} UTC · ${esc(JL.run.from)}</span></div>
+  return `<div class="panel"><div class="phead" style="justify-content:space-between"><h2 style="margin:0">Journal des requêtes</h2><span class="small muted">Passage réel du ${atFr(JL.run.start)} (heure de Montréal) · ${esc(JL.run.from)}</span></div>
     ${fails.length?`<div class="apialert"><div><strong>${fails.length} problème${fails.length>1?'s':''} à traiter</strong><ul style="margin:4px 0 0;padding-left:18px">${fails.map(r=>`<li>${esc(r.e.src)} · ${esc(r.e.title)} : ${esc(r.e.err||API_ST[r.status][0])}${r.e.todo?`<br><span class="small"><strong>Que faire</strong> : ${esc(r.e.todo)}</span>`:''}</li>`).join('')}</ul></div></div>`:'<p class="up small" style="margin:0">✓ Aucun échec.</p>'}
     <div class="apifil">
       <div class="seg" role="group" aria-label="Grouper par"><span class="small muted" style="align-self:center;padding:0 6px">Grouper par</span>${[['type','Type'],['zone','Zone / devise'],['date','Date']].map(([k,l])=>`<button type="button" data-apg="${k}" aria-pressed="${g===k}">${l}</button>`).join('')}</div>
@@ -1279,7 +1282,7 @@ function loadMsgs(force){ if(st.msgs!==undefined && !force) return; st.msgs=null
 V['admin-messages'] = ()=>{
   if(!st.admin) return adminLogin();
   loadMsgs(); const d=st.msgs, list=Array.isArray(d)?d:[];
-  const quand=iso=>{ const x=new Date(iso), p=n=>String(n).padStart(2,'0'); return `${p(x.getUTCDate())}/${p(x.getUTCMonth()+1)}/${x.getUTCFullYear()} ${p(x.getUTCHours())}:${p(x.getUTCMinutes())} UTC`; };
+  const quand=iso=>{ const m=MTLF.format(new Date(iso)); return `${dfr(m.slice(0,10))} ${m.slice(11,16)} (Montréal)`; };
   const reste=iso=>Math.max(0,60-Math.floor((Date.now()-new Date(iso))/86400000));
   return `<section class="view">${adminHead('Administration · Messages',true)}
   <div class="note small" style="display:grid;gap:4px"><strong>🌐 Module global</strong><span>Messages envoyés depuis le formulaire de contact de <strong>tout le site</strong>. Un message est effacé automatiquement <strong>60 jours</strong> après sa réception.</span></div>
