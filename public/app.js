@@ -1110,6 +1110,12 @@ const dfr=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'—';
 // Les heures enregistrées sont en UTC ; l'espace admin les affiche à l'heure de Montréal (hiver UTC−5, été UTC−4)
 const MTLF=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const mtl=a=>MTLF.format(new Date(a.replace(' ','T').slice(0,19)+(a.length<=16?':00':'')+'Z'));   // « AAAA-MM-JJ HH:MM »
+// Heure de dépôt d'un fichier du Journal officiel : écrite dans son nom à l'heure de Paris (JORF_AAAAMMJJ-HHMMSS), affichée à l'heure de Montréal
+const PARF=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const depot=u=>{ const m=/JORF_(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d/.exec(u||''); if(!m) return '';
+  const loc=`${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`;
+  for(const h of [1,2]){ const t=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4]-h,+m[5])); if(PARF.format(t)===loc) return ` · déposé le ${atFr(t.toISOString())}`; }
+  return ''; };
 const atFr=a=>{ const m=mtl(a); return dfr(m.slice(0,10))+' '+m.slice(11,16); };
 const allZ=()=>[...Object.keys(D.canada),...Object.keys(H.zones||{})].filter((z,i,a)=>a.indexOf(z)===i);
 function curUsers(){ if(st.curU) return st.curU; const u={}; allZ().forEach(z=>{ const s=seriesFor(z), d=s&&s.length?s[s.length-1].dev:null; if(d&&d!=='EUR') (u[d]=u[d]||[]).push(zoneLabel(z)); }); return st.curU=u; }
@@ -1164,7 +1170,7 @@ function adminApiLog(){
   const rows=all.filter(r=>(!f.type||r.e.type===f.type)&&(!q||r.find.includes(q))&&(!f.fail||bad(r)));
   const fails=[...new Map(all.filter(bad).map(r=>[r.e.id,r])).values()];
   const pill=s=>`<span class="pill ${API_ST[s][1]}">${API_ST[s][0]}</span>`;
-  const val=r=>r.v?`<strong class="num">${fmt(r.v.v,r.v.dec)}</strong> <span class="small muted">${esc(r.v.label)}</span>`:`<span class="small">${esc(r.e.title)}${r.e.concerne&&r.e.type==='geo'?' du '+dfr(r.e.concerne):''}</span>`;
+  const val=r=>r.v?`<strong class="num">${fmt(r.v.v,r.v.dec)}</strong> <span class="small muted">${esc(r.v.label)}</span>`:`<span class="small">${esc(r.e.title)}${r.e.concerne&&r.e.type==='geo'?' du '+dfr(r.e.concerne):''}${depot(r.e.url)}</span>`;
   const det=r=>{ const e=r.e, cks=r.v?[r.v]:[]; return `<tr class="apidet"><td colspan="4"><div class="apibox">
       ${e.err?`<div class="apierr"><strong>Cause</strong> : ${esc(e.err)}</div>`:''}${e.todo?`<div class="apitodo"><strong>Que faire</strong> : ${esc(e.todo)}</div>`:''}
       <div class="small muted">${esc(e.method)} <code>${esc(e.url)}</code><br>${e.http?'HTTP '+e.http:(e.method==='calcul'?'traitement local':'aucune réponse')}${e.ms!=null?' · '+fmt(e.ms/1000,1)+' s':''}${e.size?' · '+(e.size>1e5?fmt(e.size/1e6,1)+' Mo':e.size+' octets'):''} · requête du ${atFr(e.at)} (heure de Montréal)</div>
