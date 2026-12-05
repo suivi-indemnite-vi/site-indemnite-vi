@@ -285,6 +285,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.11.3', d:'', items:['Mesure d’audience : seuls les visiteurs confirmés actifs sont comptés (au moins une interaction et 10 secondes de page visible), les robots ne le sont plus ; les pages sont enregistrées sous leur vraie adresse (/pouvoir-achat, /grille-indemnites…) ; l’espace admin affiche ces statistiques fiables']},
   {v:'1.11.2', d:'', items:['Performances : l’historique des modifications est filtré par le serveur, qui n’envoie que les lignes affichées ; le journal des requêtes s’ouvre sur les 7 derniers jours (30 ou 160 jours au choix) ; calcul des pages publiques allégé (seuls les cours du mois en cours sont relus)']},
   {v:'1.11.1', d:'', items:['Espace admin : l’historique des modifications affiche les 30, 100 ou 300 dernières lignes (le choix « Toutes » est retiré)']},
   {v:'1.11.0', d:'', items:['Taux de change : les quelque 110 devises que la BCE ne publie pas (afghani, franc CFA, rial…) sont désormais mises à jour automatiquement chaque jour à partir de Frankfurter (moyenne mensuelle des cours quotidiens, revérifiée sur 3 mois) ; la BCE reste prioritaire']},
@@ -1339,9 +1340,10 @@ V['admin-stats'] = ()=>{
   const d=st.statsData[p], ok=d&&!d.indisponible, s=ok?d.stats:null, v=k=>s?s[k]:null;
   const kpi=(l,val,sub)=>`<div class="kpi"><span class="small muted">${l}</span><strong class="num" style="font-size:1.6rem">${val}</strong>${sub?`<span class="small muted">${sub}</span>`:''}</div>`;
   const n=x=>x==null?'—':x.toLocaleString('fr-FR');
-  const cmp=k=>{ if(!s||!s.comparison||!s.comparison[k]) return ''; const r=s[k]/s.comparison[k]-1; return `<span class="${r>=0?'up':'down'}">${pct(r,0)}</span> vs période précédente`; };
+  const cmp=k=>{ if(!s||d.limite||!s.comparison||!s.comparison[k]) return ''; const r=s[k]/s.comparison[k]-1; return `<span class="${r>=0?'up':'down'}">${pct(r,0)}</span> vs période précédente`; };
   return `<section class="view">${adminHead('Administration · Statistiques',true)}
-  <div class="note small" style="display:grid;gap:4px"><strong>🌐 Module global</strong><span>Ces statistiques concernent <strong>tout le site</strong> (accueil et tous les modules), pas un module en particulier.</span></div>
+  <div class="note small" style="display:grid;gap:4px"><strong>🌐 Module global</strong><span>Ces statistiques concernent <strong>tout le site</strong> (accueil et tous les modules), pas un module en particulier.</span>
+    <span>👤 <strong>Visiteurs confirmés actifs seulement</strong> : une visite n’est comptée qu’après au moins une interaction (clic, défilement, touche, toucher) et 10 secondes de page visible. Les robots, qui chargent la page et repartent, ne sont pas comptés.${ok&&d.depuis?` Chiffres comptés à partir du ${new Date(d.depuis).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})} (les données plus anciennes mélangeaient robots et visiteurs).`:''}</span></div>
   <div class="toolbar" style="justify-content:space-between;align-items:flex-end">
     <div class="field"><label for="stP">Période</label><select id="stP">${STATS_PERIODS.map(([k,l])=>`<option value="${k}" ${k===p?'selected':''}>${l}</option>`).join('')}</select></div>
     <a class="btn" href="${esc(window.SITE_STATS?.url||'')}" target="_blank" rel="noopener">Ouvrir Umami (détail complet) ↗</a></div>
@@ -1750,7 +1752,7 @@ function showBlock(){
 const PAGE_NOMS={accueil:'Accueil', roadmap:'Nouveautés et feuille de route', remuneration:'Pouvoir d’achat VI · Vue d’ensemble', historique:'Pouvoir d’achat VI · Historique',
   pays:'Pouvoir d’achat VI · Grille des indemnités', comparaison:'Pouvoir d’achat VI · Comparaison entre pays', proposer:'Pouvoir d’achat VI · Proposer une valeur',
   methodo:'Pouvoir d’achat VI · Méthodologie', indices:'Pouvoir d’achat VI · Méthodologie', legal:'Mentions légales', confidentialite:'Confidentialité', dons:'Dons pour l’hébergement'};
-let statsFile=[], statsPret=false, statsDerniere='';
+let statsFile=[], statsPret=false, statsDerniere='', statsAttente=[], statsActif=false;
 function statsRefus(){ try{ return localStorage.getItem('noStats')==='1'; }catch(e){ return false; } }
 function statsCharger(){
   const c=window.SITE_STATS; if(!c||!c.websiteId||statsRefus()||document.getElementById('umami-js')) return;
@@ -1761,14 +1763,17 @@ function statsCharger(){
   s.onload=()=>{ statsPret=true; if(c.reseau){ try{ window.umami.identify({'réseau':c.reseau}); }catch(e){} } statsFile.splice(0).forEach(f=>f()); };
   document.head.appendChild(s);
 }
-function statsEnvoyer(f){ if(!window.SITE_STATS||statsRefus()) return; if(statsPret&&window.umami) f(); else { statsFile.push(f); statsCharger(); } }
+// Rien n'est envoyé (ni même chargé) avant que le visiteur soit confirmé actif : les robots ne sont jamais comptés
+function statsEnvoyer(f){ if(!window.SITE_STATS||statsRefus()) return; if(!statsActif){ statsAttente.push(f); return; } if(statsPret&&window.umami) f(); else { statsFile.push(f); statsCharger(); } }
 function trackPage(view){
   if(view.startsWith('admin')||statsDerniere===view) return; statsDerniere=view;   // l'espace admin n'est jamais compté
-  const t=PAGE_NOMS[view]||view; statsEnvoyer(()=>window.umami.track(p=>({...p, url:'/'+view, title:t})));
+  const t=PAGE_NOMS[view]||view; statsEnvoyer(()=>window.umami.track(p=>({...p, url:ROUTES[view]||'/'+view, title:t})));
 }
 function trackEvent(nom,data){ if(location.hash.startsWith('#admin')) return; statsEnvoyer(()=>window.umami.track(nom,data||{})); }
 /* Comportement humain : temps passé page visible + au moins une interaction (clic, touche, défilement, toucher).
-   Envoie « Visiteur actif · 30 s » puis « Visiteur actif · 3 min » (une fois chacun par visite). Un robot charge la page
+   Visiteur confirmé actif = au moins une interaction et 10 s de page visible : c'est seulement alors que la mesure
+   d'audience démarre et que les pages vues en attente sont envoyées (un robot qui charge la page et repart n'est jamais compté).
+   Envoie ensuite « Visiteur actif · 30 s » puis « Visiteur actif · 3 min » (une fois chacun par visite). Un robot charge la page
    et repart aussitôt, sans interaction : ces actions permettent de distinguer les visites humaines dans Umami, et
    allongent la durée de visite mesurée (calculée entre la première et la dernière action d'une visite). */
 const ACTIF_PALIERS=[[30,'Visiteur actif · 30 s'],[180,'Visiteur actif · 3 min']];
@@ -1776,6 +1781,7 @@ let actifSec=0, actifInter=false, actifEnvoyes=0;
 if(window.SITE_STATS){
   ['pointerdown','keydown','scroll','touchstart'].forEach(ev=>addEventListener(ev,()=>{ actifInter=true; },{passive:true}));
   setInterval(()=>{ if(document.visibilityState!=='visible') return; actifSec+=5;
+    if(actifInter && actifSec>=10 && !statsActif){ statsActif=true; statsAttente.splice(0).forEach(statsEnvoyer); }
     while(actifInter && actifEnvoyes<ACTIF_PALIERS.length && actifSec>=ACTIF_PALIERS[actifEnvoyes][0]){ trackEvent(ACTIF_PALIERS[actifEnvoyes][1]); actifEnvoyes++; } },5000);
 }
 const ROUTES={"accueil": "/", "remuneration": "/pouvoir-achat", "historique": "/historique", "pays": "/grille-indemnites", "comparaison": "/comparaison-pays", "proposer": "/proposer", "methodo": "/methodologie", "indices": "/villes-cout-de-la-vie", "roadmap": "/nouveautes", "dons": "/dons", "legal": "/mentions-legales", "confidentialite": "/confidentialite"};
@@ -1852,7 +1858,7 @@ document.addEventListener('click',e=>{
   if(t.closest('#capRun')){ apiPost('/api/admin/propositions/nettoyer',{}).then(async d=>{ if(d.blocked) return blockNow(d.until); await loadPropositions(); toast(d.retirees?`Nettoyage : ${d.retirees} proposition(s) retirée(s).`:'Nettoyage : rien à retirer.'); render(); }).catch(()=>toast('Nettoyage impossible : pas de réponse du serveur.')); return; }
   const hc=t.closest('[data-hchk]'); if(hc){ const k=hc.dataset.hchk; st.hDet[k]=!st.hDet[k]; render(); return; }
   const im=t.closest('[data-imp]'); if(im){ if(im.disabled) return; const lab=im.textContent; im.disabled=true; im.textContent='Import en cours… (jusqu’à quelques minutes)'; apiPost('/api/admin/collecte',{quoi:im.dataset.imp}).then(async d=>{ if(d.blocked) return blockNow(d.until); if(!d.resultats){ toast('Import impossible : '+(d.error||'erreur')); im.disabled=false; im.textContent=lab; return; } await reloadAll(); toast('Import terminé : '+d.resultats.map(x=>x.source+(x.ok?' ✓':' ✗ ('+x.erreur+')')).join(' · ')+'. Détail dans le journal des requêtes.'); }).catch(()=>{ toast('Import impossible : pas de réponse du serveur.'); im.disabled=false; im.textContent=lab; }); return; }
-  if(t.closest('#toggleStats')){ let off=false; try{ off=localStorage.getItem('noStats')==='1'; localStorage.setItem('noStats', off?'0':'1'); }catch(e){} if(!off){ statsFile=[]; statsPret=false; document.getElementById('umami-js')?.remove(); try{ delete window.umami; }catch(e){} } toast(off?'Mesure d’audience acceptée. Merci !':'Mesure d’audience refusée : vos visites ne sont plus comptées.'); render(); return; }
+  if(t.closest('#toggleStats')){ let off=false; try{ off=localStorage.getItem('noStats')==='1'; localStorage.setItem('noStats', off?'0':'1'); }catch(e){} if(!off){ statsFile=[]; statsAttente=[]; statsPret=false; document.getElementById('umami-js')?.remove(); try{ delete window.umami; }catch(e){} } toast(off?'Mesure d’audience acceptée. Merci !':'Mesure d’audience refusée : vos visites ne sont plus comptées.'); render(); return; }
   const ap=t.closest('[data-apid]'); if(ap){ const k=ap.dataset.apid; st.apiDet[k]=!st.apiDet[k]; render(); return; }
   const apg=t.closest('[data-apg]'); if(apg){ apiFilters().g=apg.dataset.apg; apiSave(); render(); return; }
   const amo=t.closest('[data-apmore]'); if(amo){ const k=amo.dataset.apmore; st.apiMore[k]=!st.apiMore[k]; render(); return; }

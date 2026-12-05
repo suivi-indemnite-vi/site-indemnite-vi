@@ -27,6 +27,9 @@ async function lire<T>(chemin: string): Promise<T> {
 
 export const umamiConfigure = () => !!(process.env.UMAMI_WEBSITE_ID && process.env.UMAMI_SITE_UTILISATEUR && process.env.UMAMI_SITE_MDP);
 
+/** Depuis la v1.11.3, seuls les visiteurs confirmés actifs (interaction + 10 s de page visible) sont envoyés à Umami.
+ *  Les données plus anciennes (robots compris, anciennes adresses /remuneration…) ne sont pas lues. */
+export const MESURE_DEPUIS = Date.parse('2026-12-06T05:17:00Z');
 const PERIODES: Record<string, number> = { today: 0, '7d': 7, '30d': 30, '90day': 90, '12month': 365 };
 type Ligne = { x: string | null; y: number };
 
@@ -35,7 +38,9 @@ export async function statistiques(periode: string) {
   const id = process.env.UMAMI_WEBSITE_ID!;
   const jours = PERIODES[periode] ?? 30;
   const fin = Date.now();
-  const debut = jours === 0 ? new Date(new Date().setUTCHours(0, 0, 0, 0)).getTime() : fin - jours * 86400_000;
+  const debutDemande = jours === 0 ? new Date(new Date().setUTCHours(0, 0, 0, 0)).getTime() : fin - jours * 86400_000;
+  const debut = Math.min(fin, Math.max(debutDemande, MESURE_DEPUIS));
+  const limite = debut > debutDemande;   // période raccourcie : la comparaison avec la période précédente n'a pas de sens
   const q = `startAt=${debut}&endAt=${fin}&timezone=UTC`;
   const metrique = (type: string, limit = 12) => lire<Ligne[]>(`/api/websites/${id}/metrics?type=${type}&limit=${limit}&${q}`);
   const [stats, titres, entrees, evenements, pays, appareils, origines, navigateurs] = await Promise.all([
@@ -48,7 +53,7 @@ export async function statistiques(periode: string) {
   const nomsPays = new Intl.DisplayNames(['fr'], { type: 'region' });
   const APPAREILS: Record<string, string> = { desktop: 'Ordinateur', laptop: 'Ordinateur portable', mobile: 'Téléphone', tablet: 'Tablette' };
   return {
-    periode, stats,
+    periode, stats, depuis: new Date(MESURE_DEPUIS).toISOString(), limite,
     modules: [...modules].map(([x, y]) => ({ x, y })).sort((a, b) => b.y - a.y),
     pages: titres.slice(0, 15),
     entries: entrees,

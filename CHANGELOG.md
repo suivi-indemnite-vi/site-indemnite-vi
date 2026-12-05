@@ -2,6 +2,9 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.11.3
+- Mesure d’audience : seuls les visiteurs confirmés actifs sont comptés (au moins une interaction et 10 secondes de page visible), les robots ne le sont plus ; les pages sont enregistrées sous leur vraie adresse (/pouvoir-achat, /grille-indemnites…) ; l’espace admin affiche ces statistiques fiables
+
 ### Version 1.11.2
 - Performances : l’historique des modifications est filtré par le serveur, qui n’envoie que les lignes affichées ; le journal des requêtes s’ouvre sur les 7 derniers jours (30 ou 160 jours au choix) ; calcul des pages publiques allégé (seuls les cours du mois en cours sont relus)
 

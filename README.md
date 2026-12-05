@@ -247,6 +247,9 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.11.3
+- Mesure d’audience : seuls les visiteurs confirmés actifs sont comptés (au moins une interaction et 10 secondes de page visible), les robots ne le sont plus ; les pages sont enregistrées sous leur vraie adresse (/pouvoir-achat, /grille-indemnites…) ; l’espace admin affiche ces statistiques fiables
+
 ### Version 1.11.2
 - Performances : l’historique des modifications est filtré par le serveur, qui n’envoie que les lignes affichées ; le journal des requêtes s’ouvre sur les 7 derniers jours (30 ou 160 jours au choix) ; calcul des pages publiques allégé (seuls les cours du mois en cours sont relus)
 
@@ -258,9 +261,6 @@ Deux branches seulement :
 
 ### Version 1.10.1
 - Espace admin : suppression de lignes de l’historique des modifications, une par une ou toutes les lignes affichées (les valeurs enregistrées ne changent pas)
-
-### Version 1.10.0
-- Affichage optimisé pour les smartphones (iOS et Android, écran vertical) : menu compact ☰, tableaux présentés en fiches, historique mois par mois en fiches à déplier, grille avec détails à déplier, comparaison entre pays avec la liste avant la carte, graphiques plus hauts et valeurs au toucher, boutons et champs adaptés au doigt avec clavier numérique, espace admin compris ; mêmes informations qu’à l’ordinateur
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 
