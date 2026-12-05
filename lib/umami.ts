@@ -27,9 +27,19 @@ async function lire<T>(chemin: string): Promise<T> {
 
 export const umamiConfigure = () => !!(process.env.UMAMI_WEBSITE_ID && process.env.UMAMI_SITE_UTILISATEUR && process.env.UMAMI_SITE_MDP);
 
-/** Depuis la v1.11.3, seuls les visiteurs confirmés actifs (interaction + 10 s de page visible) sont envoyés à Umami.
- *  Les données plus anciennes (robots compris, anciennes adresses /remuneration…) ne sont pas lues. */
-export const MESURE_DEPUIS = Date.parse('2026-12-06T05:17:00Z');
+/** Visiteur actif = a déclenché l'action « Visiteur actif · 30 s » (interaction + 30 s de page visible).
+ *  Umami garde toutes les visites (robots compris) ; l'espace admin ne compte que les visiteurs actifs, grâce à une
+ *  cohorte Umami définie sur cette action (créée une fois dans Umami : Cohortes → action « Visiteur actif · 30 s »). */
+export const ACTION_ACTIVE = 'Visiteur actif · 30 s';
+let cohorte: { id: string; jusqua: number } | null = null;
+async function cohorteActifs(id: string) {
+  if (cohorte && cohorte.jusqua > Date.now()) return cohorte.id;
+  const r = await lire<{ data: { id: string; parameters?: { action?: { type?: string; value?: string } } }[] }>(`/api/websites/${id}/segments?type=cohort&pageSize=100`);
+  const c = r.data.find((x) => x.parameters?.action?.type === 'event' && x.parameters.action.value === ACTION_ACTIVE);
+  if (!c) throw new Error(`cohorte « ${ACTION_ACTIVE} » absente dans Umami`);
+  cohorte = { id: c.id, jusqua: Date.now() + 3600_000 };
+  return c.id;
+}
 const PERIODES: Record<string, number> = { today: 0, '7d': 7, '30d': 30, '90day': 90, '12month': 365 };
 type Ligne = { x: string | null; y: number };
 
@@ -38,10 +48,8 @@ export async function statistiques(periode: string) {
   const id = process.env.UMAMI_WEBSITE_ID!;
   const jours = PERIODES[periode] ?? 30;
   const fin = Date.now();
-  const debutDemande = jours === 0 ? new Date(new Date().setUTCHours(0, 0, 0, 0)).getTime() : fin - jours * 86400_000;
-  const debut = Math.min(fin, Math.max(debutDemande, MESURE_DEPUIS));
-  const limite = debut > debutDemande;   // période raccourcie : la comparaison avec la période précédente n'a pas de sens
-  const q = `startAt=${debut}&endAt=${fin}&timezone=UTC`;
+  const debut = jours === 0 ? new Date(new Date().setUTCHours(0, 0, 0, 0)).getTime() : fin - jours * 86400_000;
+  const q = `startAt=${debut}&endAt=${fin}&timezone=UTC&cohort=${await cohorteActifs(id)}`;
   const metrique = (type: string, limit = 12) => lire<Ligne[]>(`/api/websites/${id}/metrics?type=${type}&limit=${limit}&${q}`);
   const [stats, titres, entrees, evenements, pays, appareils, origines, navigateurs] = await Promise.all([
     lire<Record<string, any>>(`/api/websites/${id}/stats?${q}&compare=prev`),
@@ -53,7 +61,7 @@ export async function statistiques(periode: string) {
   const nomsPays = new Intl.DisplayNames(['fr'], { type: 'region' });
   const APPAREILS: Record<string, string> = { desktop: 'Ordinateur', laptop: 'Ordinateur portable', mobile: 'Téléphone', tablet: 'Tablette' };
   return {
-    periode, stats, depuis: new Date(MESURE_DEPUIS).toISOString(), limite,
+    periode, stats,
     modules: [...modules].map(([x, y]) => ({ x, y })).sort((a, b) => b.y - a.y),
     pages: titres.slice(0, 15),
     entries: entrees,
