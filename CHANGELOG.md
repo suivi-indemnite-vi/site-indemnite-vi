@@ -4,6 +4,7 @@ Fichier généré automatiquement à partir des nouveautés du site (page « Nou
 
 ### Version 1.11.7
 - Espace admin : le tableau du module « Certificats https » reste dans son cadre (texte à la ligne, défilement horizontal sur petit écran)
+- Serveur : une nouvelle version de la configuration https est toujours prise en compte (la porte d’entrée est relancée quand son fichier a changé) ; écart signalé par « site-etat »
 
 ### Version 1.11.6
 - Espace admin : nouveau module « Certificats https » (émetteur, date d’expiration et renouvellement automatique des certificats du site) ; module Statistiques : vrais visiteurs, visiteurs non retenus et robots (moteurs de recherche, IA, aperçus de liens, scanners…), avec le nombre de robots différents

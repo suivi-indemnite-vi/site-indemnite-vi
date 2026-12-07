@@ -105,5 +105,8 @@ default_sni 203.0.113.5
   (« Site supplémentaire désactivé (configuration invalide) : <nom>.caddy », ou « option globale non autorisée »
   pour un `.global`). Si la configuration de ce site elle-même
   est refusée, la mise en ligne revient à la version précédente, comme avant.
+- Le `Caddyfile` de ce site est monté dans Caddy comme fichier seul : quand une mise à jour le remplace, le conteneur
+  garderait l'ancienne version. La mise en ligne et `site-caddy-recharger` comparent les empreintes et recréent Caddy
+  si elles diffèrent (quelques secondes de coupure) ; `site-etat` signale un écart.
 - Les tests automatiques du dépôt vérifient la configuration de Caddy avec un dossier vide, avec un site d'exemple et
   avec un fichier d'options globales d'exemple.

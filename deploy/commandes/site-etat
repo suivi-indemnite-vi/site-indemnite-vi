@@ -8,5 +8,7 @@ echo "== Tâches programmées"; systemctl list-timers 'indemnite-*' --no-pager |
 S=/opt/caddy-sites-supplementaires
 A=$(cd "$S" 2>/dev/null && ls -1 -- *.caddy *.global 2>/dev/null | paste -sd' ' -); I=$(cd "$S" 2>/dev/null && ls -1 -- *.caddy.invalide *.global.invalide 2>/dev/null | sed 's/\.invalide$//' | paste -sd' ' -)
 echo "== Sites supplémentaires : ${A:-aucun}${I:+ (désactivés : $I)}"
+H=$(sha256sum Caddyfile | cut -c1-64); C=$(docker compose exec -T caddy sha256sum /etc/caddy/Caddyfile 2>/dev/null | cut -c1-64)
+[ -z "$C" ] || [ "$H" = "$C" ] || echo "!! Caddyfile du conteneur différent de celui de l'hôte : lancer « sudo site-caddy-recharger »"
 echo "== Dernières sauvegardes"; ls -1t /var/backups/indemnite/site-*.sql.gz 2>/dev/null | head -3
 echo "== Disque"; df -h / | tail -1

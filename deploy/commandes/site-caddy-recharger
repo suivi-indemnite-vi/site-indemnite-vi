@@ -11,6 +11,7 @@ C=$(docker compose ps -q caddy)
 [ -n "$C" ] || { echo "Caddy n'est pas démarré."; exit 1; }
 docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}' "$C" | grep -qw caddy-partage \
   || echo "Attention : Caddy n'est pas encore relié au réseau caddy-partage (ce sera fait à la prochaine mise en ligne d'une version)."
+bash deploy/preparer-caddy.sh --synchroniser || { echo "Échec de la mise à jour du Caddyfile dans le conteneur Caddy."; exit 1; }
 if ! R=$(docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1); then
   echo "$R" | tail -3; echo "Échec du rechargement : Caddy garde l'ancienne configuration."; exit 1
 fi

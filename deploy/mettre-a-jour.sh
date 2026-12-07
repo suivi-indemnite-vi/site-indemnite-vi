@@ -15,6 +15,7 @@ retour(){
   export IMAGE_TAG="$ACTUELLE"
   [ -f deploy/preparer-caddy.sh ] && { bash deploy/preparer-caddy.sh >/dev/null || true; }   # dossier et réseau partagés de Caddy
   docker compose up -d caddy site
+  [ -f deploy/preparer-caddy.sh ] && { bash deploy/preparer-caddy.sh --synchroniser || true; }
   exit 1
 }
 
@@ -47,6 +48,7 @@ docker compose run --rm outils npx tsx scripts/migrer.ts
 # Configuration de Caddy vérifiée avant redémarrage ; un site supplémentaire invalide est désactivé, jamais ce site-ci
 bash deploy/preparer-caddy.sh --valider || retour "Configuration de Caddy invalide"
 docker compose up -d caddy site apercu   # l'aperçu reçoit aussi la nouvelle configuration (variables du .env)
+bash deploy/preparer-caddy.sh --synchroniser || true   # Caddyfile remplacé par la mise à jour : Caddy recréé pour le lire
 [ -n "${UMAMI_WEBSITE_ID:-}" ] && docker compose --profile stats up -d umami >/dev/null || true   # mesure d'audience, si installée
 
 # Vérification : le site doit répondre correctement dans les 90 secondes

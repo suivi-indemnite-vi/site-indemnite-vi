@@ -5,6 +5,8 @@
 #                                  les fichiers supplémentaires un par un (renommés en .invalide) jusqu'à ce qu'elle passe.
 #                                  Les fichiers *.global (options globales) ne peuvent contenir que les options de OPTIONS_PERMISES.
 #                                  Code de sortie 1 : configuration refusée même sans aucun site supplémentaire.
+#   preparer-caddy.sh --synchroniser : le Caddyfile est monté comme fichier seul ; quand une mise à jour le remplace,
+#                                  le conteneur garde l'ancienne version. Compare les empreintes et recrée Caddy si elles diffèrent.
 # À lancer depuis /opt/indemnite (docker-compose.yml, Caddyfile et .env de la version installée).
 set -euo pipefail
 SUPP=${CADDY_SITES_SUPPLEMENTAIRES:-/opt/caddy-sites-supplementaires}   # autre dossier : essais seulement
@@ -13,6 +15,16 @@ journal(){ echo "$*"; echo "$(date -u +%FT%TZ) $*" >> /var/log/indemnite-maj.log
 install -d -m 755 "$SUPP"
 docker network inspect caddy-partage >/dev/null 2>&1 || docker network create caddy-partage >/dev/null
 
+if [ "${1:-}" = "--synchroniser" ]; then
+  H=$(sha256sum Caddyfile | cut -c1-64)
+  C=$(docker compose exec -T caddy sha256sum /etc/caddy/Caddyfile 2>/dev/null | cut -c1-64 || true)
+  [ -z "$C" ] || [ "$H" = "$C" ] && exit 0   # Caddy arrêté (il lira le bon fichier au démarrage) ou déjà à jour
+  journal "Caddyfile du conteneur différent de celui du serveur : Caddy est recréé (coupure de quelques secondes)"
+  docker compose up -d --force-recreate caddy >/dev/null 2>&1
+  [ "$(docker compose exec -T caddy sha256sum /etc/caddy/Caddyfile 2>/dev/null | cut -c1-64)" = "$H" ] \
+    || { journal "Caddy recréé mais son Caddyfile diffère encore de celui du serveur"; exit 1; }
+  exit 0
+fi
 [ "${1:-}" = "--valider" ] || exit 0
 
 # Options globales permises aux autres sites : sans effet sur ce site (émetteur ACME, e-mail, ports, administration… refusés)
