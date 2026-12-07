@@ -92,6 +92,8 @@ default_sni 203.0.113.5
   aucune tâche à ajouter.
 - Les clients sans SNI (accès par l'adresse IP) reçoivent ce certificat ; les clients avec SNI (ce site, `www`,
   `apercu`, `stats`, les autres sites supplémentaires) ne voient aucune différence.
+- **Les deux fichiers sont nécessaires** : sans bloc de site pour l'adresse IP (dans `<nom>.caddy`), Caddy ignore
+  `default_sni` et l'accès sans nom continue d'échouer (alerte TLS « internal error »).
 - Vérifier : `openssl s_client -connect 203.0.113.5:443 -noservername` doit réussir.
 
 ## Ce qui est automatique

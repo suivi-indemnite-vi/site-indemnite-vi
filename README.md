@@ -278,7 +278,8 @@ default_sni 203.0.113.5
 
 Le certificat Let's Encrypt « adresse IP » dure 6 jours et **Caddy le renouvelle seul** : aucune tâche à ajouter. Les
 visiteurs qui arrivent par l'adresse IP reçoivent ce certificat ; ceux qui arrivent par un nom de domaine (ce site,
-`www`, `apercu`, `stats`) ne voient aucune différence. Un seul `default_sni` sur tout le serveur. Un fichier `.global`
+`www`, `apercu`, `stats`) ne voient aucune différence. Un seul `default_sni` sur tout le serveur. **Les deux fichiers
+sont nécessaires** : sans le bloc de site de l'adresse IP, Caddy ignore `default_sni`. Un fichier `.global`
 qui contient une autre option (émetteur ACME, e-mail, ports, administration de Caddy…) est automatiquement désactivé.
 
 **4. Prise en compte, sans coupure** : `sudo site-caddy-recharger`. La commande vérifie la configuration, recharge
