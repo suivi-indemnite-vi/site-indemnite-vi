@@ -40,12 +40,13 @@ jobs:
       - name: Construction du site
         run: npx next build
         env: { NEXT_TELEMETRY_DISABLED: '1' }
-      - name: Configuration de Caddy valide (porte d'entrée du site, sans puis avec un site supplémentaire)
+      - name: Configuration de Caddy valide (porte d'entrée du site, sans site supplémentaire, avec un site, avec des options globales)
         run: |
-          mkdir -p /tmp/journal-caddy /tmp/sites-vide /tmp/sites-exemple
+          mkdir -p /tmp/journal-caddy /tmp/sites-vide /tmp/sites-exemple /tmp/sites-global
           printf 'exemple-supplementaire.test {\n\timport securite\n\trespond "ok"\n}\n' > /tmp/sites-exemple/exemple.caddy
+          echo 'default_sni 192.0.2.10' > /tmp/sites-global/exemple.global
           H=$(docker run --rm caddy:2.10-alpine caddy hash-password --plaintext essai)
-          for D in /tmp/sites-vide /tmp/sites-exemple; do
+          for D in /tmp/sites-vide /tmp/sites-exemple /tmp/sites-global; do
             echo "Dossier des sites supplémentaires : $D"
             docker run --rm -e DOMAINE=exemple.test -e APERCU_UTILISATEUR=essai -e APERCU_MOT_DE_PASSE_HASH="$H"               -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -v /tmp/journal-caddy:/var/log/caddy -v "$D:/etc/caddy/sites-supplementaires:ro"               caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           done

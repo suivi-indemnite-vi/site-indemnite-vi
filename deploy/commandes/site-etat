@@ -6,7 +6,7 @@ echo "== Version en ligne : $(grep '^IMAGE_TAG=' .env | cut -d"'" -f2)"
 echo "== Conteneurs"; docker compose ps --format 'table {{.Service}}	{{.Status}}'
 echo "== Tâches programmées"; systemctl list-timers 'indemnite-*' --no-pager | head -6
 S=/opt/caddy-sites-supplementaires
-A=$(cd "$S" 2>/dev/null && ls -1 -- *.caddy 2>/dev/null | sed 's/\.caddy$//' | paste -sd' ' -); I=$(cd "$S" 2>/dev/null && ls -1 -- *.caddy.invalide 2>/dev/null | sed 's/\.caddy\.invalide$//' | paste -sd' ' -)
+A=$(cd "$S" 2>/dev/null && ls -1 -- *.caddy *.global 2>/dev/null | paste -sd' ' -); I=$(cd "$S" 2>/dev/null && ls -1 -- *.caddy.invalide *.global.invalide 2>/dev/null | sed 's/\.invalide$//' | paste -sd' ' -)
 echo "== Sites supplémentaires : ${A:-aucun}${I:+ (désactivés : $I)}"
 echo "== Dernières sauvegardes"; ls -1t /var/backups/indemnite/site-*.sql.gz 2>/dev/null | head -3
 echo "== Disque"; df -h / | tail -1

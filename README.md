@@ -250,19 +250,46 @@ sudo chmod 644 /opt/caddy-sites-supplementaires/tableau.caddy
 ```
 
 Règles : uniquement les noms d'hôte de l'autre site (**jamais** le domaine de ce site, ni `www`, `apercu` ou `stats`) ;
-pas de bloc d'options globales ; `import securite` reprend les en-têtes de sécurité de ce site (facultatif). Les
+pas de bloc d'options globales dans ce fichier (voir le cas de l'adresse IP ci-dessous) ; `import securite` reprend les en-têtes de sécurité de ce site (facultatif). Les
 journaux d'accès sont à la charge de l'autre site (directive `log` dans son fichier s'il en veut).
 
+**Cas particulier : un site servi directement sur l'adresse IP du serveur** (https://203.0.113.5, sans nom de
+domaine). Les navigateurs n'envoient pas de nom (SNI) quand on tape une adresse IP ; il faut donc dire à Caddy quel
+certificat présenter dans ce cas. Deux fichiers :
+
+```
+# /opt/caddy-sites-supplementaires/tableau.global  (options globales : seules default_sni et fallback_sni sont acceptées)
+default_sni 203.0.113.5
+```
+
+```
+# /opt/caddy-sites-supplementaires/tableau.caddy
+203.0.113.5 {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+	import securite
+	reverse_proxy tableau-web:8080
+}
+```
+
+Le certificat Let's Encrypt « adresse IP » dure 6 jours et **Caddy le renouvelle seul** : aucune tâche à ajouter. Les
+visiteurs qui arrivent par l'adresse IP reçoivent ce certificat ; ceux qui arrivent par un nom de domaine (ce site,
+`www`, `apercu`, `stats`) ne voient aucune différence. Un seul `default_sni` sur tout le serveur. Un fichier `.global`
+qui contient une autre option (émetteur ACME, e-mail, ports, administration de Caddy…) est automatiquement désactivé.
+
 **4. Prise en compte, sans coupure** : `sudo site-caddy-recharger`. La commande vérifie la configuration, recharge
-Caddy à chaud et affiche les sites supplémentaires actifs. Si le fichier est refusé, il est **désactivé** (renommé
-`tableau.caddy.invalide`) et ce site continue de fonctionner normalement : corriger le fichier, le renommer en
-`tableau.caddy`, relancer la commande. `site-etat` affiche aussi la liste.
+Caddy à chaud et affiche les sites supplémentaires actifs. Si un fichier est refusé, il est **désactivé** (renommé
+`tableau.caddy.invalide` ou `tableau.global.invalide`) et ce site continue de fonctionner normalement : corriger le
+fichier, lui rendre son nom, relancer la commande. `site-etat` affiche aussi la liste.
 
 **Vérifier** : ouvrir https://tableau.exemple.org (le premier certificat peut prendre une minute) ;
 `sudo docker network inspect caddy-partage --format '{{range .Containers}}{{.Name}} {{end}}'` doit lister le Caddy de ce
 site et le conteneur de l'autre site.
 
-**Retirer l'autre site** : `sudo rm /opt/caddy-sites-supplementaires/tableau.caddy && sudo site-caddy-recharger`, puis
+**Retirer l'autre site** : `sudo rm -f /opt/caddy-sites-supplementaires/tableau.* && sudo site-caddy-recharger`, puis
 arrêter ses conteneurs (`cd /opt/tableau && sudo docker compose down`).
 
 ## 4. Organisation du code
@@ -304,6 +331,9 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.11.5
+- Serveur : un autre site hébergé sur la même machine peut désormais être servi en https directement sur l’adresse IP du serveur (options globales limitées et vérifiées automatiquement) ; aucun changement pour ce site et ses visiteurs
+
 ### Version 1.11.4
 - Serveur : la porte d’entrée https du site peut désormais accueillir un autre site indépendant hébergé sur la même machine ; aucun changement pour ce site et ses visiteurs
 
@@ -315,9 +345,6 @@ Deux branches seulement :
 
 ### Version 1.11.1
 - Espace admin : l’historique des modifications affiche les 30, 100 ou 300 dernières lignes (le choix « Toutes » est retiré)
-
-### Version 1.11.0
-- Taux de change : les quelque 110 devises que la BCE ne publie pas (afghani, franc CFA, rial…) sont désormais mises à jour automatiquement chaque jour à partir de Frankfurter (moyenne mensuelle des cours quotidiens, revérifiée sur 3 mois) ; la BCE reste prioritaire
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

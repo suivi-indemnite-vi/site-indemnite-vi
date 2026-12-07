@@ -1,3 +1,10 @@
+# Options globales fournies par les sites supplémentaires (fichiers *.global de /opt/caddy-sites-supplementaires),
+# par exemple « default_sni <ip> » pour un site servi en https sur l'adresse IP du serveur. Aucun fichier = rien ne change.
+# Seules les options default_sni et fallback_sni sont acceptées (vérifié par deploy/preparer-caddy.sh).
+{
+	import /etc/caddy/sites-supplementaires/*.global
+}
+
 # Porte d'entrée du site : https automatique (certificats Let's Encrypt renouvelés seuls)
 (securite) {
 	header {

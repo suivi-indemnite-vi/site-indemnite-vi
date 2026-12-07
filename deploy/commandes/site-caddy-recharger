@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Prend en compte les sites supplémentaires (/opt/caddy-sites-supplementaires/*.caddy, voir docs/autre-site.md) sans couper le site :
-# prépare le dossier et le réseau partagé, vérifie la configuration (un fichier invalide est désactivé : renommé .caddy.invalide),
+# Prend en compte les sites supplémentaires (/opt/caddy-sites-supplementaires/*.caddy et *.global, voir docs/autre-site.md) sans couper le site :
+# prépare le dossier et le réseau partagé, vérifie la configuration (un fichier invalide est désactivé : renommé .invalide),
 # puis recharge Caddy à chaud. Affiche les sites supplémentaires actifs et désactivés.
 [ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"   # la configuration est lisible par root seulement
 set -euo pipefail
@@ -15,7 +15,7 @@ if ! R=$(docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
   echo "$R" | tail -3; echo "Échec du rechargement : Caddy garde l'ancienne configuration."; exit 1
 fi
 echo "Caddy rechargé sans coupure."
-A=$(cd "$S" && ls -1 -- *.caddy 2>/dev/null | paste -sd' ' -) || true
-I=$(cd "$S" && ls -1 -- *.caddy.invalide 2>/dev/null | paste -sd' ' -) || true
+A=$(cd "$S" && ls -1 -- *.caddy *.global 2>/dev/null | paste -sd' ' -) || true
+I=$(cd "$S" && ls -1 -- *.caddy.invalide *.global.invalide 2>/dev/null | paste -sd' ' -) || true
 echo "Sites supplémentaires actifs : ${A:-aucun}"
 echo "Sites supplémentaires désactivés : ${I:-aucun}"
