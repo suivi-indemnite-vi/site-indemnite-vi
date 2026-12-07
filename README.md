@@ -332,6 +332,9 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.11.7
+- Espace admin : le tableau du module « Certificats https » reste dans son cadre (texte à la ligne, défilement horizontal sur petit écran)
+
 ### Version 1.11.6
 - Espace admin : nouveau module « Certificats https » (émetteur, date d’expiration et renouvellement automatique des certificats du site) ; module Statistiques : vrais visiteurs, visiteurs non retenus et robots (moteurs de recherche, IA, aperçus de liens, scanners…), avec le nombre de robots différents
 
@@ -343,9 +346,6 @@ Deux branches seulement :
 
 ### Version 1.11.3
 - Mesure d’audience : les pages sont enregistrées sous leur vraie adresse (/pouvoir-achat, /grille-indemnites…) ; les statistiques de l’espace admin ne comptent plus que les visiteurs actifs (les robots sont écartés)
-
-### Version 1.11.2
-- Performances : l’historique des modifications est filtré par le serveur, qui n’envoie que les lignes affichées ; le journal des requêtes s’ouvre sur les 7 derniers jours (30 ou 160 jours au choix) ; calcul des pages publiques allégé (seuls les cours du mois en cours sont relus)
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

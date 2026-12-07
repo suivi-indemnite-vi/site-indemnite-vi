@@ -285,6 +285,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.11.7', d:'', items:['Espace admin : le tableau du module « Certificats https » reste dans son cadre (texte à la ligne, défilement horizontal sur petit écran)']},
   {v:'1.11.6', d:'', items:['Espace admin : nouveau module « Certificats https » (émetteur, date d’expiration et renouvellement automatique des certificats du site) ; module Statistiques : vrais visiteurs, visiteurs non retenus et robots (moteurs de recherche, IA, aperçus de liens, scanners…), avec le nombre de robots différents']},
   {v:'1.11.5', d:'', items:['Serveur : un autre site hébergé sur la même machine peut désormais être servi en https directement sur l’adresse IP du serveur (options globales limitées et vérifiées automatiquement) ; aucun changement pour ce site et ses visiteurs']},
   {v:'1.11.4', d:'', items:['Serveur : la porte d’entrée https du site peut désormais accueillir un autre site indépendant hébergé sur la même machine ; aucun changement pour ce site et ses visiteurs']},
@@ -1343,14 +1344,14 @@ V['admin-certificats'] = ()=>{
     <span class="small muted">${ok?`Vérifié le ${esc(dateMtl(d.verifie,true))} (heure de Montréal)`:d===null?'Vérification en cours…':''}</span>
     <button class="btn" type="button" id="certRefresh">Vérifier maintenant</button></div>
   ${d&&d.indisponible?'<div class="note small">Certificats indisponibles ici : les vrais certificats s’affichent sur le site en ligne. La présentation ci-dessous montre ce qui sera affiché.</div>':''}
-  <div class="panel"><h2>Certificats</h2><table class="list"><thead><tr><th>Adresse</th><th>État</th><th>Émetteur</th><th>Valide du</th><th>Expire le</th><th class="r">Jours restants</th><th>Renouvellement automatique vers le</th></tr></thead><tbody>
+  <div class="panel"><h2>Certificats</h2><div class="tscroll"><table class="list chktab"><thead><tr><th>Adresse</th><th>État</th><th>Émetteur</th><th>Valide du</th><th>Expire le</th><th class="r">Jours restants</th><th>Renouvellement automatique vers le</th></tr></thead><tbody>
   ${rows.map(c=>{ const e=ok?etat(c):null; return `<tr><td data-l="Adresse"><strong>${esc(c.nom)}</strong><br><span class="small muted">${esc(c.adresse)}</span></td>
     <td data-l="État">${e?`<span class="pill ${e[1]}">${e[0]}</span>${c.ok&&c.reconnu===false?' <span class="pill bad">non reconnu</span>':''}`:'—'}</td>
     <td data-l="Émetteur">${c.ok?esc(c.emetteur||'—'):ok?`<span class="small muted">${esc(c.erreur||'')}</span>`:'—'}</td>
     <td data-l="Valide du">${c.ok?esc(dateMtl(c.debut)):'—'}</td><td data-l="Expire le">${c.ok?esc(dateMtl(c.fin)):'—'}</td>
     <td data-l="Jours restants" class="r num">${c.ok?c.joursRestants+' / '+c.dureeJours:'—'}</td>
     <td data-l="Renouvellement">${c.ok?esc(dateMtl(c.renouvellement)):'—'}</td></tr>`; }).join('')}
-  </tbody></table></div>
+  </tbody></table></div></div>
   <ul class="small muted" style="margin:0;padding-left:18px">
     <li>Caddy renouvelle chaque certificat quand il reste environ un tiers de sa durée (30 jours pour un certificat de 90 jours) ; « Renouvellement en cours » est donc normal pendant quelques heures.</li>
     <li>« Expire bientôt » ou « Erreur » : regarder les journaux de Caddy sur le serveur (<code>sudo docker logs --tail 50 indemnite-caddy-1</code>).</li>
