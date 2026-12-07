@@ -36,7 +36,8 @@ services:
       - caddy_data:/data
       - caddy_config:/config
       - /var/log/indemnite-visites:/var/log/caddy   # journal des visites (IP tronquées), lu par « site-visites »
-    networks: [web]
+      - /opt/caddy-sites-supplementaires:/etc/caddy/sites-supplementaires:ro   # autres sites du serveur (docs/autre-site.md)
+    networks: [web, partage]
     mem_limit: 128m
 
   # Le site public + espace admin (version en ligne)
@@ -141,6 +142,7 @@ networks:
   web: {}
   donnees: { internal: true }   # pas d'accès à Internet depuis ce réseau
   sortie: {}                    # accès sortant pour la collecte (BCE, Journal officiel, Légifrance…)
+  partage: { external: true, name: caddy-partage }   # réseau commun avec les autres sites du serveur (créé par deploy/preparer-caddy.sh)
 
 volumes:
   caddy_data: {}

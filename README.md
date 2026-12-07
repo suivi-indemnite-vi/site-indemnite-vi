@@ -134,7 +134,7 @@ droits d'administrateur.
 
 | Commande | Effet |
 |---|---|
-| `site-etat` | état général : version en ligne, conteneurs, tâches programmées, dernières sauvegardes, espace disque |
+| `site-etat` | état général : version en ligne, conteneurs, tâches programmées, sites supplémentaires, dernières sauvegardes, espace disque |
 | `site-version` | version en ligne et versions publiées disponibles |
 | `sudo site-version vX.Y.Z` | **installe tout de suite une version publiée sur GitHub** (mise à jour sans attendre la nuit, ou retour à une version précédente) ; sauvegarde avant, retour automatique en cas de problème |
 | `site-sauvegarde` | sauvegarde immédiate : une archive nommée avec la date et les versions, déposée dans `~/sauvegardes` (voir ci-dessous) |
@@ -142,6 +142,7 @@ droits d'administrateur.
 | `site-mdp-admin` | choisir un nouveau mot de passe pour l'espace admin (en cas d'oubli) |
 | `site-mdp-apercu` | choisir un nouveau mot de passe pour l'aperçu privé |
 | `sudo site-debloquer` | lever les blocages de 48 h (après trop d'échecs de connexion à l'espace admin) |
+| `sudo site-caddy-recharger` | prend en compte, sans coupure, les autres sites hébergés sur le même serveur (voir [Héberger un autre site sur le même serveur](docs/autre-site.md)) |
 
 Tâches automatiques, lançables aussi à la main :
 
@@ -220,7 +221,7 @@ Sur l'ordinateur de développement : `git remote set-url origin https://github.c
 | `deploy/` | installation et mises à jour du serveur, sauvegardes, tâches programmées |
 | `content/` | gabarit des pages du site (généré à partir de la maquette) |
 | `.github/` | tests automatiques et publication des versions |
-| `docs/` | guides (installation, PISTE) et évaluation de la vie privée |
+| `docs/` | guides (installation, PISTE, autre site sur le même serveur) et évaluation de la vie privée |
 | `tests/` | tests automatiques |
 
 Technologies : Next.js 16, TypeScript, PostgreSQL 17 (PGlite en local), Drizzle ORM, Docker, Caddy.
@@ -247,6 +248,9 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.11.4
+- Serveur : la porte d’entrée https du site peut désormais accueillir un autre site indépendant hébergé sur la même machine ; aucun changement pour ce site et ses visiteurs
+
 ### Version 1.11.3
 - Mesure d’audience : les pages sont enregistrées sous leur vraie adresse (/pouvoir-achat, /grille-indemnites…) ; les statistiques de l’espace admin ne comptent plus que les visiteurs actifs (les robots sont écartés)
 
@@ -258,9 +262,6 @@ Deux branches seulement :
 
 ### Version 1.11.0
 - Taux de change : les quelque 110 devises que la BCE ne publie pas (afghani, franc CFA, rial…) sont désormais mises à jour automatiquement chaque jour à partir de Frankfurter (moyenne mensuelle des cours quotidiens, revérifiée sur 3 mois) ; la BCE reste prioritaire
-
-### Version 1.10.1
-- Espace admin : suppression de lignes de l’historique des modifications, une par une ou toutes les lignes affichées (les valeurs enregistrées ne changent pas)
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

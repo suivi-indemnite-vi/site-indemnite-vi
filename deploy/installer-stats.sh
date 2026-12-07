@@ -121,6 +121,7 @@ vert "L'espace admin du site peut lire les statistiques"
 
 # 8. Activation du comptage sur le site
 set -a; . ./.env; set +a
+bash deploy/preparer-caddy.sh --valider || erreur "Configuration de Caddy refusée"   # autres sites du serveur (docs/autre-site.md)
 docker compose up -d caddy site apercu >/dev/null
 vert "Comptage des visites activé"
 cat <<EOF

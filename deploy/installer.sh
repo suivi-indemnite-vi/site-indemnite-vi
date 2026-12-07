@@ -131,6 +131,7 @@ if [ ! -f config-site/site.json ]; then install -d -m 0755 config-site && cp sit
 
 # ---------------------------------------------------------------- 6. Démarrage
 etape "6. Démarrage"
+bash deploy/preparer-caddy.sh   # dossier des autres sites et réseau partagé de Caddy (déclarés dans docker-compose.yml)
 docker compose pull -q
 docker compose up -d base
 until docker compose exec -T base pg_isready -U postgres >/dev/null 2>&1; do sleep 2; done
@@ -139,6 +140,7 @@ docker compose run --rm outils npx tsx scripts/migrer.ts
 docker compose run --rm outils npx tsx scripts/seed.ts
 docker compose run --rm -e DATABASE_URL="postgres://apercu:$MDP_BASE_APERCU@base:5432/apercu" outils npx tsx scripts/seed.ts
 vert "Données publiques chargées (site et aperçu)"
+bash deploy/preparer-caddy.sh --valider || erreur "Configuration de Caddy refusée"   # point d'extension pour d'autres sites (docs/autre-site.md)
 docker compose up -d caddy site apercu
 vert "Site démarré"
 

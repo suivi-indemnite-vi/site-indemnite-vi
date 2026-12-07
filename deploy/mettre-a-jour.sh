@@ -7,6 +7,16 @@ set -euo pipefail
 cd /opt/indemnite
 set -a; . ./.env; set +a
 journal(){ echo "$(date -u +%FT%TZ) $*" | tee -a /var/log/indemnite-maj.log; }
+# Retour à la version précédente (configuration, puis redémarrage de Caddy et du site)
+retour(){
+  journal "$1 : retour automatique à $ACTUELLE"
+  git -c advice.detachedHead=false checkout -q "$ACTUELLE"
+  sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG='$ACTUELLE'/" .env
+  export IMAGE_TAG="$ACTUELLE"
+  [ -f deploy/preparer-caddy.sh ] && { bash deploy/preparer-caddy.sh >/dev/null || true; }   # dossier et réseau partagés de Caddy
+  docker compose up -d caddy site
+  exit 1
+}
 
 git fetch -q --tags origin
 CIBLE="${1:-$(git tag -l 'v*' --sort=-v:refname | head -1)}"
@@ -21,6 +31,8 @@ journal "Nouvelle version $CIBLE (en ligne : $ACTUELLE)"
 git -c advice.detachedHead=false checkout -q "$CIBLE"
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG='$CIBLE'/" .env
 export IMAGE_TAG="$CIBLE"
+# Point d'extension de Caddy (autres sites du serveur) : dossier et réseau partagé, sans effet s'ils existent déjà
+bash deploy/preparer-caddy.sh || journal "Attention : dossier ou réseau partagé de Caddy non préparé"
 
 if ! docker compose pull -q site outils collecte; then
   journal "Téléchargement impossible : retour à $ACTUELLE"
@@ -32,6 +44,8 @@ docker compose pull -q caddy base >/dev/null 2>&1 || journal "Attention : correc
 docker compose up -d base >/dev/null
 until docker compose exec -T base pg_isready -U postgres >/dev/null 2>&1; do sleep 2; done
 docker compose run --rm outils npx tsx scripts/migrer.ts
+# Configuration de Caddy vérifiée avant redémarrage ; un site supplémentaire invalide est désactivé, jamais ce site-ci
+bash deploy/preparer-caddy.sh --valider || retour "Configuration de Caddy invalide"
 docker compose up -d caddy site apercu   # l'aperçu reçoit aussi la nouvelle configuration (variables du .env)
 [ -n "${UMAMI_WEBSITE_ID:-}" ] && docker compose --profile stats up -d umami >/dev/null || true   # mesure d'audience, si installée
 
@@ -46,9 +60,4 @@ for i in $(seq 1 30); do
   sleep 3
 done
 
-journal "La version $CIBLE ne répond pas : retour automatique à $ACTUELLE"
-git -c advice.detachedHead=false checkout -q "$ACTUELLE"
-sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG='$ACTUELLE'/" .env
-export IMAGE_TAG="$ACTUELLE"
-docker compose up -d caddy site
-exit 1
+retour "La version $CIBLE ne répond pas"

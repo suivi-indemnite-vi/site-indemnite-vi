@@ -68,3 +68,7 @@ apercu.{$DOMAINE} {
 	}
 	reverse_proxy apercu:3000
 }
+
+# Point d'extension : autres sites hébergés sur ce serveur, un fichier <nom>.caddy chacun (voir docs/autre-site.md).
+# Dossier vide = aucun effet. Chaque fichier ne déclare que ses propres noms d'hôte et peut utiliser « import securite ».
+import /etc/caddy/sites-supplementaires/*.caddy

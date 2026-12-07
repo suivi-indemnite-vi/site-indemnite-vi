@@ -20,5 +20,6 @@ p='/opt/indemnite/.env'; s=open(p).read()
 s=re.sub(r"^APERCU_MOT_DE_PASSE_HASH=.*$", "APERCU_MOT_DE_PASSE_HASH='"+sys.argv[1]+"'", s, flags=re.M)
 open(p,'w').write(s)
 PY
+bash deploy/preparer-caddy.sh --valider || { echo "Configuration de Caddy refusée : Caddy n'est pas redémarré (voir « sudo site-caddy-recharger »)."; exit 1; }
 docker compose up -d caddy >/dev/null
 echo "Mot de passe de l'aperçu changé. Identifiant : $APERCU_UTILISATEUR"

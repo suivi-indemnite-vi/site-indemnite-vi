@@ -40,11 +40,19 @@ jobs:
       - name: Construction du site
         run: npx next build
         env: { NEXT_TELEMETRY_DISABLED: '1' }
-      - name: Configuration de Caddy valide (porte d'entrée du site)
+      - name: Configuration de Caddy valide (porte d'entrée du site, sans puis avec un site supplémentaire)
         run: |
-          mkdir -p /tmp/journal-caddy
+          mkdir -p /tmp/journal-caddy /tmp/sites-vide /tmp/sites-exemple
+          printf 'exemple-supplementaire.test {
+	import securite
+	respond "ok"
+}
+' > /tmp/sites-exemple/exemple.caddy
           H=$(docker run --rm caddy:2.10-alpine caddy hash-password --plaintext essai)
-          docker run --rm -e DOMAINE=exemple.test -e APERCU_UTILISATEUR=essai -e APERCU_MOT_DE_PASSE_HASH="$H"             -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -v /tmp/journal-caddy:/var/log/caddy             caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          for D in /tmp/sites-vide /tmp/sites-exemple; do
+            echo "Dossier des sites supplémentaires : $D"
+            docker run --rm -e DOMAINE=exemple.test -e APERCU_UTILISATEUR=essai -e APERCU_MOT_DE_PASSE_HASH="$H"               -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -v /tmp/journal-caddy:/var/log/caddy -v "$D:/etc/caddy/sites-supplementaires:ro"               caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          done
       - name: Aucun document personnel ni secret dans le dépôt
         run: |
           if git ls-files | grep -iE '\.pdf$|bulletin|bareme|ife_|\.local\.md$|(^|/)\.env$'; then echo "Fichier interdit trouvé"; exit 1; fi
