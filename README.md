@@ -209,6 +209,62 @@ Sur l'ordinateur de développement : `git remote set-url origin https://github.c
    version facultatif, sinon celui de `package.json`).
 2. Sur le serveur : `sudo site-version vX.Y.Z`.
 
+### Héberger un autre site sur le même serveur
+
+Un second site **indépendant** (son propre dépôt, ses propres conteneurs, son dossier `/opt/<autre-site>`) peut être
+hébergé sur ce serveur. Il passe par le Caddy de ce site, seul à écouter sur les ports 80 et 443, qui lui fournit aussi
+le https automatique. **Aucun fichier de ce dépôt n'est à modifier** (ni `Caddyfile`, ni `docker-compose.yml`) : tout se
+fait dans le dépôt de l'autre site et dans un fichier du serveur. Détail complet du contrat : [docs/autre-site.md](docs/autre-site.md).
+
+Dans les exemples : l'autre site s'appelle `tableau`, son adresse est `tableau.exemple.org`, son conteneur web
+s'appelle `tableau-web` et écoute sur le port `8080`.
+
+**1. Nom de domaine** — chez le registraire, un enregistrement `A` : `tableau.exemple.org` → adresse IP du serveur.
+
+**2. Dans le dépôt de l'autre site : son `docker-compose.yml`** — brancher le conteneur web sur le réseau partagé
+`caddy-partage`, **sans publier de port** (`ports:` inutile, Caddy le joint directement) :
+
+```yaml
+services:
+  tableau-web:
+    image: …                      # ou build: .
+    restart: unless-stopped
+    networks: [partage]            # ajouter aussi ses réseaux internes (base de données…) si besoin
+networks:
+  partage: { external: true, name: caddy-partage }
+```
+
+Choisir un nom de service unique (pas `site`, `apercu`, `umami` ni `caddy`). Démarrer l'autre site :
+`cd /opt/tableau && sudo docker compose up -d`.
+
+**3. Sur le serveur : un fichier `/opt/caddy-sites-supplementaires/tableau.caddy`** (le dossier existe déjà) :
+
+```
+sudo tee /opt/caddy-sites-supplementaires/tableau.caddy >/dev/null <<'EOF'
+tableau.exemple.org {
+	import securite
+	reverse_proxy tableau-web:8080
+}
+EOF
+sudo chmod 644 /opt/caddy-sites-supplementaires/tableau.caddy
+```
+
+Règles : uniquement les noms d'hôte de l'autre site (**jamais** le domaine de ce site, ni `www`, `apercu` ou `stats`) ;
+pas de bloc d'options globales ; `import securite` reprend les en-têtes de sécurité de ce site (facultatif). Les
+journaux d'accès sont à la charge de l'autre site (directive `log` dans son fichier s'il en veut).
+
+**4. Prise en compte, sans coupure** : `sudo site-caddy-recharger`. La commande vérifie la configuration, recharge
+Caddy à chaud et affiche les sites supplémentaires actifs. Si le fichier est refusé, il est **désactivé** (renommé
+`tableau.caddy.invalide`) et ce site continue de fonctionner normalement : corriger le fichier, le renommer en
+`tableau.caddy`, relancer la commande. `site-etat` affiche aussi la liste.
+
+**Vérifier** : ouvrir https://tableau.exemple.org (le premier certificat peut prendre une minute) ;
+`sudo docker network inspect caddy-partage --format '{{range .Containers}}{{.Name}} {{end}}'` doit lister le Caddy de ce
+site et le conteneur de l'autre site.
+
+**Retirer l'autre site** : `sudo rm /opt/caddy-sites-supplementaires/tableau.caddy && sudo site-caddy-recharger`, puis
+arrêter ses conteneurs (`cd /opt/tableau && sudo docker compose down`).
+
 ## 4. Organisation du code
 
 | Dossier | Contenu |
