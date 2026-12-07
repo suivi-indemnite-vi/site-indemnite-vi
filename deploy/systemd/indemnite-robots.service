@@ -1,0 +1,6 @@
+[Unit]
+Description=Résumé des robots qui visitent le site (sans adresse IP), lu par l'espace admin
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/robots.sh

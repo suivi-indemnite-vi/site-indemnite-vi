@@ -285,6 +285,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.11.6', d:'', items:['Espace admin : nouveau module « Certificats https » (émetteur, date d’expiration et renouvellement automatique des certificats du site) ; module Statistiques : vrais visiteurs, visiteurs non retenus et robots (moteurs de recherche, IA, aperçus de liens, scanners…), avec le nombre de robots différents']},
   {v:'1.11.5', d:'', items:['Serveur : un autre site hébergé sur la même machine peut désormais être servi en https directement sur l’adresse IP du serveur (options globales limitées et vérifiées automatiquement) ; aucun changement pour ce site et ses visiteurs']},
   {v:'1.11.4', d:'', items:['Serveur : la porte d’entrée https du site peut désormais accueillir un autre site indépendant hébergé sur la même machine ; aucun changement pour ce site et ses visiteurs']},
   {v:'1.11.3', d:'', items:['Mesure d’audience : les pages sont enregistrées sous leur vraie adresse (/pouvoir-achat, /grille-indemnites…) ; les statistiques de l’espace admin ne comptent plus que les visiteurs actifs (les robots sont écartés)']},
@@ -1310,6 +1311,8 @@ V.admin = ()=>{
       <span class="muted small">Fréquentation de tout le site : visiteurs, pages et modules les plus utilisés, actions (téléchargements…). Concerne tous les modules.</span></a>
     <a class="mod on modglobal" href="#admin-messages"><span class="gbadge">🌐 Module global</span><h3>Messages</h3>
       <span class="muted small">Messages reçus par le formulaire de contact (page Mentions légales &amp; contact). Effacés automatiquement après 60 jours.</span></a>
+    <a class="mod on modglobal" href="#admin-certificats"><span class="gbadge">🌐 Module global</span><h3>Certificats https</h3>
+      <span class="muted small">Certificats de sécurité du site, de www, de l’aperçu et des statistiques : émetteur, date d’expiration, renouvellement automatique.</span></a>
   </section>
   <span class="eyebrow">Modules du site</span>
   <section class="cards" aria-label="Modules à administrer">
@@ -1318,6 +1321,40 @@ V.admin = ()=>{
       :`<div class="mod off" aria-disabled="true"><span class="badge">🚧 Bientôt disponible</span><h3>${m.t}</h3></div>`).join('')}
   </section>
   <ul class="small muted" style="margin:0;padding-left:18px"><li>Chaque module a son propre espace d’administration.</li><li>Plus tard : des comptes limités à certains modules (ex. un modérateur pour un seul module).</li></ul></section>`;
+};
+
+/* ---------- Administration · Certificats https (module global : tout le site) ---------- */
+function loadCerts(force){
+  if(st.certs!==undefined&&!force) return;
+  st.certs=null;   // en cours
+  fetch('/api/admin/certificats',{credentials:'same-origin'})
+    .then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{ st.certs=d; if(location.hash==='#admin-certificats') render(); })
+    .catch(()=>{ st.certs={indisponible:true}; if(location.hash==='#admin-certificats') render(); });
+}
+const dateMtl=(x,heure)=>x?new Date(x).toLocaleString('fr-FR',{timeZone:'America/Montreal',dateStyle:'medium',...(heure?{timeStyle:'short'}:{})}):'—';
+V['admin-certificats'] = ()=>{
+  if(!st.admin) return adminLogin();
+  loadCerts(); const d=st.certs, ok=d&&!d.indisponible;
+  const etat=c=>!c.ok?(c.adresse==='adresse IP du serveur'?['Aucun','mid']:['Erreur','bad']):c.joursRestants<0?['Expiré','bad']:c.joursRestants<7?['Expire bientôt','bad']:new Date(c.renouvellement)<new Date()?['Renouvellement en cours','mid']:['Valide','ok'];
+  const rows=ok?d.certificats:[{nom:'Site',adresse:'exemple.org'},{nom:'Adresse www',adresse:'www.exemple.org'},{nom:'Aperçu privé',adresse:'apercu.exemple.org'},{nom:'Statistiques (Umami)',adresse:'stats.exemple.org'},{nom:'Accès par l’adresse IP (sans nom)',adresse:'adresse IP du serveur'}];
+  return `<section class="view">${adminHead('Administration · Certificats https',true)}
+  <div class="note small" style="display:grid;gap:4px"><strong>🌐 Module global</strong><span>Certificats présentés aux visiteurs par la porte d’entrée du serveur (Caddy). Ils sont obtenus et renouvelés <strong>automatiquement</strong> (Let’s Encrypt) : rien à faire, ce module sert à vérifier que tout va bien.</span></div>
+  <div class="toolbar" style="justify-content:space-between;align-items:center">
+    <span class="small muted">${ok?`Vérifié le ${esc(dateMtl(d.verifie,true))} (heure de Montréal)`:d===null?'Vérification en cours…':''}</span>
+    <button class="btn" type="button" id="certRefresh">Vérifier maintenant</button></div>
+  ${d&&d.indisponible?'<div class="note small">Certificats indisponibles ici : les vrais certificats s’affichent sur le site en ligne. La présentation ci-dessous montre ce qui sera affiché.</div>':''}
+  <div class="panel"><h2>Certificats</h2><table class="list"><thead><tr><th>Adresse</th><th>État</th><th>Émetteur</th><th>Valide du</th><th>Expire le</th><th class="r">Jours restants</th><th>Renouvellement automatique vers le</th></tr></thead><tbody>
+  ${rows.map(c=>{ const e=ok?etat(c):null; return `<tr><td data-l="Adresse"><strong>${esc(c.nom)}</strong><br><span class="small muted">${esc(c.adresse)}</span></td>
+    <td data-l="État">${e?`<span class="pill ${e[1]}">${e[0]}</span>${c.ok&&c.reconnu===false?' <span class="pill bad">non reconnu</span>':''}`:'—'}</td>
+    <td data-l="Émetteur">${c.ok?esc(c.emetteur||'—'):ok?`<span class="small muted">${esc(c.erreur||'')}</span>`:'—'}</td>
+    <td data-l="Valide du">${c.ok?esc(dateMtl(c.debut)):'—'}</td><td data-l="Expire le">${c.ok?esc(dateMtl(c.fin)):'—'}</td>
+    <td data-l="Jours restants" class="r num">${c.ok?c.joursRestants+' / '+c.dureeJours:'—'}</td>
+    <td data-l="Renouvellement">${c.ok?esc(dateMtl(c.renouvellement)):'—'}</td></tr>`; }).join('')}
+  </tbody></table></div>
+  <ul class="small muted" style="margin:0;padding-left:18px">
+    <li>Caddy renouvelle chaque certificat quand il reste environ un tiers de sa durée (30 jours pour un certificat de 90 jours) ; « Renouvellement en cours » est donc normal pendant quelques heures.</li>
+    <li>« Expire bientôt » ou « Erreur » : regarder les journaux de Caddy sur le serveur (<code>sudo docker logs --tail 50 indemnite-caddy-1</code>).</li>
+    <li>« Accès par l’adresse IP » ne concerne qu’un site supplémentaire servi directement sur l’adresse IP du serveur.</li></ul></section>`;
 };
 
 /* ---------- Administration · Statistiques (module global : tout le site) ---------- */
@@ -1339,7 +1376,7 @@ function statsTable(rows,head,emptyMsg){
 V['admin-stats'] = ()=>{
   if(!st.admin) return adminLogin();
   const p=STATS_PERIODS.some(x=>x[0]===st.stP)?st.stP:'30d'; loadStats(p);
-  const d=st.statsData[p], ok=d&&!d.indisponible, s=ok?d.stats:null, v=k=>s?s[k]:null;
+  const d=st.statsData[p], ok=!!(d&&!d.indisponible&&d.stats), s=ok?d.stats:null, v=k=>s?s[k]:null, rb=d&&!d.indisponible?d.robots:null;   // d.stats absent : Umami indisponible, robots seuls
   const kpi=(l,val,sub)=>`<div class="kpi"><span class="small muted">${l}</span><strong class="num" style="font-size:1.6rem">${val}</strong>${sub?`<span class="small muted">${sub}</span>`:''}</div>`;
   const n=x=>x==null?'—':x.toLocaleString('fr-FR');
   const cmp=k=>{ if(!s||!s.comparison||!s.comparison[k]) return ''; const r=s[k]/s.comparison[k]-1; return `<span class="${r>=0?'up':'down'}">${pct(r,0)}</span> vs période précédente`; };
@@ -1354,6 +1391,15 @@ V['admin-stats'] = ()=>{
     ${kpi('Visiteurs',n(v('visitors')),cmp('visitors'))}${kpi('Visites',n(v('visits')),cmp('visits'))}${kpi('Pages vues',n(v('pageviews')),cmp('pageviews'))}
     ${kpi('Pages par visite',s&&s.visits?fmt(s.pageviews/s.visits,1):'—')}${kpi('Durée moyenne d’une visite',s&&s.visits?statsDur(s.totaltime/s.visits):'—')}${kpi('Visites d’une seule page',s&&s.visits?pct(s.bounces/s.visits,0).replace('+',''):'—','« taux de rebond »')}
     ${kpi('Visites par visiteur',s&&s.visitors?fmt(s.visits/s.visitors,2):'—','fidélité : plus c’est haut, plus les visiteurs reviennent')}</div></div>
+  <div class="panel"><h2>Vrais visiteurs et robots</h2>
+    ${d&&!d.indisponible&&!rb?'<p class="small muted" style="margin:0">Le résumé des robots n’est pas encore disponible (il est calculé chaque heure sur le serveur).</p>':''}
+    <div class="kpis">
+    ${kpi('Vrais visiteurs',n(v('visitors')),'actifs : au moins 30 s sur une page avec une interaction')}
+    ${kpi('Visiteurs non retenus',ok&&d.tous?n(Math.max(0,d.tous.visitors-s.visitors)):'—','robots qui imitent un navigateur, départs en moins de 30 s')}
+    ${kpi('Robots différents',rb?n(rb.distincts):'—','robots déclarés : moteurs de recherche, IA, aperçus de liens, scanners…')}
+    ${kpi('Pages vues par des robots',rb?n(rb.pages):'—',rb&&rb.requetes?`${pct(rb.requetesRobots/rb.requetes,0).replace('+','')} des requêtes reçues par le serveur`:'')}</div>
+    ${statsTable(rb?rb.liste.map(x=>({x:`${x.nom} · ${x.type}`,y:x.pages})):null,['Robot · type','Pages vues'],rb?'Aucun robot sur cette période.':'')}
+    <p class="small muted" style="margin:6px 0 0">Robots déclarés : lus dans le journal du serveur (navigateur annoncé), sans adresse IP${rb?` ; ${rb.jours===1?'aujourd’hui':rb.jours+' derniers jours'}${p==='90day'||p==='12month'?' (le journal du serveur garde 30 jours)':''}, mis à jour le ${esc(new Date(rb.maj).toLocaleString('fr-FR',{timeZone:'America/Montreal',dateStyle:'short',timeStyle:'short'}))} (heure de Montréal)`:''}. Ils ne sont jamais comptés dans les vrais visiteurs.</p></div>
   <div class="grid2">
     <div class="panel"><h2>Utilisation des modules</h2>${statsTable(ok?d.modules:null,['Module','Pages vues'])}</div>
     <div class="panel"><h2>Pages les plus vues</h2>${statsTable(ok?d.pages:null,['Page','Pages vues'])}</div>
@@ -1796,7 +1842,7 @@ function render(){
   const v=vueCourante(); const view=V[v]?v:'accueil';
   const inModule=['remuneration','historique','pays','comparaison','proposer','methodo','indices'].includes(view);
   $('#modnav').hidden=!inModule; const mb=$('#menuBtn'); if(mb){ mb.hidden=!inModule; mb.setAttribute('aria-expanded','false'); } document.body.classList.remove('menu-open');
-  const mn=inModule?'Pouvoir d’achat VI':view==='admin-pouvoir'?'Administration · Pouvoir d’achat VI':view==='admin-stats'?'Administration · Statistiques':view==='admin-messages'?'Administration · Messages':view==='admin'?'Administration':view==='roadmap'?'Nouveautés et feuille de route':view==='dons'?'Dons pour l’hébergement':'';
+  const mn=inModule?'Pouvoir d’achat VI':view==='admin-pouvoir'?'Administration · Pouvoir d’achat VI':view==='admin-stats'?'Administration · Statistiques':view==='admin-messages'?'Administration · Messages':view==='admin-certificats'?'Administration · Certificats https':view==='admin'?'Administration':view==='roadmap'?'Nouveautés et feuille de route':view==='dons'?'Dons pour l’hébergement':'';
   $('#modname').textContent=mn; $('#modname').hidden=!mn;
   $('#statusbar').innerHTML = inModule ? statusBar() : '';
   const navView = view==='indices' ? 'methodo' : view;   // le tableau des villes fait partie de la Méthodologie
@@ -1859,6 +1905,7 @@ document.addEventListener('click',e=>{
   const ap=t.closest('[data-apid]'); if(ap){ const k=ap.dataset.apid; st.apiDet[k]=!st.apiDet[k]; render(); return; }
   const apg=t.closest('[data-apg]'); if(apg){ apiFilters().g=apg.dataset.apg; apiSave(); render(); return; }
   const amo=t.closest('[data-apmore]'); if(amo){ const k=amo.dataset.apmore; st.apiMore[k]=!st.apiMore[k]; render(); return; }
+  if(t.closest('#certRefresh')){ loadCerts(true); render(); return; }
   if(t.closest('#logout')){ apiPost('/api/admin/logout',{}).then(()=>{ st.admin=false; st.hist=null; JL=null; render(); }); return; }
   if(t.closest('#pdfRecap')){ trackEvent('Téléchargement PDF récapitulatif',{zone:st.zone,mode:st.mode}); pdfRecap(); return; }
   if(t.closest('#cmpPickBtn')){ st.cmpPickOpen=!st.cmpPickOpen; $('#cmpPick').hidden=!st.cmpPickOpen; t.closest('#cmpPickBtn').setAttribute('aria-expanded',String(st.cmpPickOpen)); return; }

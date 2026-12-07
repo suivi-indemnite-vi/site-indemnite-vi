@@ -2,6 +2,9 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.11.6
+- Espace admin : nouveau module « Certificats https » (émetteur, date d’expiration et renouvellement automatique des certificats du site) ; module Statistiques : vrais visiteurs, visiteurs non retenus et robots (moteurs de recherche, IA, aperçus de liens, scanners…), avec le nombre de robots différents
+
 ### Version 1.11.5
 - Serveur : un autre site hébergé sur la même machine peut désormais être servi en https directement sur l’adresse IP du serveur (options globales limitées et vérifiées automatiquement) ; aucun changement pour ce site et ses visiteurs
 

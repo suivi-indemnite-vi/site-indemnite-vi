@@ -51,8 +51,10 @@ export async function statistiques(periode: string) {
   const debut = jours === 0 ? new Date(new Date().setUTCHours(0, 0, 0, 0)).getTime() : fin - jours * 86400_000;
   const q = `startAt=${debut}&endAt=${fin}&timezone=UTC&cohort=${await cohorteActifs(id)}`;
   const metrique = (type: string, limit = 12) => lire<Ligne[]>(`/api/websites/${id}/metrics?type=${type}&limit=${limit}&${q}`);
-  const [stats, titres, entrees, evenements, pays, appareils, origines, navigateurs] = await Promise.all([
+  const [stats, tous, titres, entrees, evenements, pays, appareils, origines, navigateurs] = await Promise.all([
     lire<Record<string, any>>(`/api/websites/${id}/stats?${q}&compare=prev`),
+    // Tous les visiteurs enregistrés par Umami (sans la cohorte) : la différence = robots qui exécutent le JavaScript et départs rapides
+    lire<Record<string, any>>(`/api/websites/${id}/stats?startAt=${debut}&endAt=${fin}&timezone=UTC`),
     metrique('title', 50), metrique('entry'), metrique('event'), metrique('country'), metrique('device'), metrique('referrer'), metrique('browser'),
   ]);
   // Module = début du titre de la page (« Pouvoir d’achat VI · Historique » → « Pouvoir d’achat VI »)
@@ -61,7 +63,7 @@ export async function statistiques(periode: string) {
   const nomsPays = new Intl.DisplayNames(['fr'], { type: 'region' });
   const APPAREILS: Record<string, string> = { desktop: 'Ordinateur', laptop: 'Ordinateur portable', mobile: 'Téléphone', tablet: 'Tablette' };
   return {
-    periode, stats,
+    periode, stats, tous: { visitors: tous.visitors, visits: tous.visits, pageviews: tous.pageviews },
     modules: [...modules].map(([x, y]) => ({ x, y })).sort((a, b) => b.y - a.y),
     pages: titres.slice(0, 15),
     entries: entrees,

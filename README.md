@@ -152,6 +152,7 @@ Tâches automatiques, lançables aussi à la main :
 | `sudo /usr/local/lib/sauvegarder.sh` | sauvegarde de la base, gardée sur le serveur (7 copies) | chaque nuit, 03 h 47 UTC |
 | `sudo /usr/local/lib/collecte.sh` | collecte des données (BCE, Frankfurter, Statistique Canada, Journal officiel, Légifrance), site et aperçu | chaque jour, 16 h 37 UTC |
 | `sudo /usr/local/lib/apercu.sh` | met à jour l'aperçu si une version « en préparation » est disponible | toutes les 5 minutes |
+| `sudo /usr/local/lib/robots.sh` | résumé des robots qui visitent le site (sans adresse IP), affiché dans le module Statistiques de l'espace admin | toutes les heures |
 
 Autres opérations automatiques : le **ménage** accompagne la collecte quotidienne (messages de contact effacés après 60 jours, propositions
 anciennes retirées, empreintes des votes effacées après 30 jours, journal des requêtes et historique des modifications gardés 160 jours), le **redémarrage** du serveur se fait à
@@ -331,6 +332,9 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.11.6
+- Espace admin : nouveau module « Certificats https » (émetteur, date d’expiration et renouvellement automatique des certificats du site) ; module Statistiques : vrais visiteurs, visiteurs non retenus et robots (moteurs de recherche, IA, aperçus de liens, scanners…), avec le nombre de robots différents
+
 ### Version 1.11.5
 - Serveur : un autre site hébergé sur la même machine peut désormais être servi en https directement sur l’adresse IP du serveur (options globales limitées et vérifiées automatiquement) ; aucun changement pour ce site et ses visiteurs
 
@@ -342,9 +346,6 @@ Deux branches seulement :
 
 ### Version 1.11.2
 - Performances : l’historique des modifications est filtré par le serveur, qui n’envoie que les lignes affichées ; le journal des requêtes s’ouvre sur les 7 derniers jours (30 ou 160 jours au choix) ; calcul des pages publiques allégé (seuls les cours du mois en cours sont relus)
-
-### Version 1.11.1
-- Espace admin : l’historique des modifications affiche les 30, 100 ou 300 dernières lignes (le choix « Toutes » est retiré)
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

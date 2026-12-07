@@ -1,0 +1,9 @@
+[Unit]
+Description=Résumé des robots qui visitent le site (minuteur, toutes les heures)
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

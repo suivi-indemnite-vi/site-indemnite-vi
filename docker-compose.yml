@@ -15,6 +15,7 @@ x-site: &site
   security_opt: [no-new-privileges:true]
   volumes:
     - ./config-site:/app/config-site:ro   # réglages de cette installation (nom, hébergeur, dons) : hors du dépôt
+    - /var/lib/indemnite-robots:/app/robots:ro   # résumé des robots (sans adresse IP), écrit par deploy/robots.sh
   networks: [web, donnees]
   depends_on:
     base: { condition: service_healthy }
