@@ -43,11 +43,7 @@ jobs:
       - name: Configuration de Caddy valide (porte d'entrée du site, sans puis avec un site supplémentaire)
         run: |
           mkdir -p /tmp/journal-caddy /tmp/sites-vide /tmp/sites-exemple
-          printf 'exemple-supplementaire.test {
-	import securite
-	respond "ok"
-}
-' > /tmp/sites-exemple/exemple.caddy
+          printf 'exemple-supplementaire.test {\n\timport securite\n\trespond "ok"\n}\n' > /tmp/sites-exemple/exemple.caddy
           H=$(docker run --rm caddy:2.10-alpine caddy hash-password --plaintext essai)
           for D in /tmp/sites-vide /tmp/sites-exemple; do
             echo "Dossier des sites supplémentaires : $D"
