@@ -1,3 +1,5 @@
+import { repartitionSources } from '@/lib/sources';
+
 /**
  * Lecture des statistiques de visite dans Umami (installé sur le serveur, réseau interne).
  * Le site utilise un compte Umami dédié (UMAMI_SITE_UTILISATEUR), distinct du compte de l'administrateur.
@@ -42,6 +44,8 @@ async function cohorteActifs(id: string) {
 }
 const PERIODES: Record<string, number> = { today: 0, '7d': 7, '30d': 30, '90day': 90, '12month': 365 };
 type Ligne = { x: string | null; y: number };
+/** Domaines du site lui-même (et de l'aperçu) : un passage d'une page à l'autre n'est pas une source */
+const domainesInternes = () => { const d = (process.env.SITE_URL ?? '').replace(/^https?:\/\/(apercu\.)?/, '').replace(/[/:].*$/, ''); return d ? [d] : []; };
 
 /** Statistiques globales du site pour une période (aujourd'hui, 7, 30, 90 jours ou 12 mois) */
 export async function statistiques(periode: string) {
@@ -55,8 +59,10 @@ export async function statistiques(periode: string) {
     lire<Record<string, any>>(`/api/websites/${id}/stats?${q}&compare=prev`),
     // Tous les visiteurs enregistrés par Umami (sans la cohorte) : la différence = robots qui exécutent le JavaScript et départs rapides
     lire<Record<string, any>>(`/api/websites/${id}/stats?startAt=${debut}&endAt=${fin}&timezone=UTC`),
-    metrique('title', 50), metrique('entry'), metrique('event'), metrique('country'), metrique('device'), metrique('referrer'), metrique('browser'),
+    metrique('title', 50), metrique('entry'), metrique('event'), metrique('country'), metrique('device'), metrique('referrer', 200), metrique('browser'),
   ]);
+  // Étiquettes utm_source des liens (ex. ?utm_source=newsletter) : lecture à part, sans bloquer le reste si elle échoue
+  const utm = await metrique('utmSource', 15).catch(() => [] as Ligne[]);
   // Module = début du titre de la page (« Pouvoir d’achat VI · Historique » → « Pouvoir d’achat VI »)
   const modules = new Map<string, number>();
   for (const t of titres) { const m = (t.x ?? '').includes(' · ') ? (t.x as string).split(' · ')[0] : 'Pages générales (accueil, confidentialité…)'; modules.set(m, (modules.get(m) ?? 0) + t.y); }
@@ -70,6 +76,8 @@ export async function statistiques(periode: string) {
     events: evenements,
     countries: pays.map((p) => ({ x: p.x ? (nomsPays.of(p.x) ?? p.x) : null, y: p.y })),
     devices: appareils.map((a) => ({ x: a.x ? (APPAREILS[a.x] ?? a.x) : null, y: a.y })),
-    referrers: origines, browsers: navigateurs,
+    referrers: origines.slice(0, 12), browsers: navigateurs,
+    // Sources des visiteurs (robots exclus par la cohorte) : catégories, principaux sites d'origine, étiquettes utm_source
+    sources: { ...repartitionSources(Number(stats.visitors) || 0, origines, domainesInternes()), utm: utm.filter(u => u.x) },
   };
 }

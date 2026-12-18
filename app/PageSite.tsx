@@ -26,7 +26,7 @@ export function metadonnees(page: Page): Metadata {
   return {
     metadataBase: new URL(base()),
     title: titre, description: page.description,
-    alternates: { canonical: page.chemin },
+    alternates: { canonical: base() + page.chemin },   // adresse complète (pour l’accueil, « https://domaine » et « https://domaine/ » sont la même adresse)
     // Pages secondaires : pas dans les résultats de recherche (les liens restent suivis)
     ...(page.indexer === false ? { robots: { index: false, follow: true } } : {}),
     openGraph: { type: 'website', locale: 'fr_FR', siteName: site.nom, title: titre, description: page.description, url: page.chemin,
@@ -44,7 +44,11 @@ export default async function PageSite({ page }: { page: Page }) {
   // Contenu écrit par le serveur dans la zone principale : titre et description de la page, et liens vers les autres pages
   const apercuSeo = `<h1>${esc(page.titre)}</h1><p>${esc(page.description)}</p><ul>${PAGES.filter(p => p.vue !== page.vue)
     .map(p => `<li><a href="${p.chemin}">${esc(p.titre)}</a></li>`).join('')}</ul>`;
-  const jsonLd = { '@context': 'https://schema.org', '@type': 'WebSite', name: site.nom, url: base() + '/', description: site.description, inLanguage: 'fr' };
+  const jsonLd: object[] = [{ '@context': 'https://schema.org', '@type': 'WebSite', name: site.nom, url: base() + '/', description: site.description, inLanguage: 'fr' }];
+  // Fil d'Ariane (accueil › page) : aide Google à présenter l'adresse de la page dans ses résultats
+  if (page.chemin !== '/') jsonLd.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: site.nom, item: base() + '/' },
+    { '@type': 'ListItem', position: 2, name: page.titre, item: base() + page.chemin }] });
   const html = shell.replace('<main class="wrap" id="app"></main>', `<main class="wrap" id="app">${apercuSeo}</main>`).replace('__VERSION__', version).replaceAll('__SITE_NOM__', esc(site.nom)).replaceAll('__SITE_SOUS_TITRE__', esc(site.sousTitre));
   // Mesure d'audience (Umami, sur le serveur du site) : seulement si elle est installée ; le script n'est chargé
   // par app.js que si le visiteur ne l'a pas refusée dans la page Confidentialité.

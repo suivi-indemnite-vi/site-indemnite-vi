@@ -297,6 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.15.0', d:'', items:['Espace admin, Statistiques : nouveau bloc « Sources des visiteurs » — accès direct ou lien collé (WhatsApp, e-mail…), moteurs de recherche, réseaux sociaux, assistants IA, autres sites — avec les principaux sites d’origine et les étiquettes utm_source des liens ; robots jamais comptés', 'Mesure d’audience : seul le nom du site d’où vient le visiteur est noté, jamais l’adresse de la page ni ses recherches', 'Référencement : plan du site avec une date de mise à jour stable, adresse canonique complète et fil d’Ariane pour les moteurs de recherche']},
   {v:'1.14.10', d:'', items:['Questionnaire Témoignages : un VI de 24 mois dont le mois de fin est le même que le mois de début (août 2025 → août 2027, par exemple) est de nouveau accepté']},
   {v:'1.14.9', d:'', items:['Questionnaire Témoignages : un quartier est proposé aux suivants dès sa première saisie (il fallait 2 réponses identiques auparavant) ; l’espace admin permet toujours de le retirer']},
   {v:'1.14.8', d:'', items:['Espace admin, module « Épargne en VI » : bouton « Mettre à jour taux de change et coût de la vie » (même import que le module Pouvoir d’achat VI) et détail des raisons des estimations non mises à jour ; les estimations sont recalculées dès la fin de l’import', 'Espace admin, module « Épargne en VI » : estimations à surveiller regroupées par pays, avec une pastille de couleur par problème (non mise à jour, pays voisin, indice des prix particulier) et une légende']},
@@ -1429,6 +1430,20 @@ function statsTable(rows,head,emptyMsg){
   const max=Math.max(...rows.map(r=>r.y));
   return `<table class="list stab"><thead><tr><th>${head[0]}</th><th class="r">${head[1]}</th></tr></thead><tbody>${rows.map(r=>`<tr><td><span class="sbar" style="width:${Math.max(2,Math.round(r.y/max*100))}%"></span><span class="slab">${esc(r.x||'(inconnu)')}</span></td><td class="r num">${r.y.toLocaleString('fr-FR')}</td></tr>`).join('')}</tbody></table>`;
 }
+function statsSources(src){
+  // Sources des visiteurs : d'où viennent les vrais visiteurs (robots exclus), d'après le seul domaine du site d'origine
+  const pc=y=>src&&src.total?pct(y/src.total,0).replace('+',''):'';
+  const cats=src?src.categories:null;
+  const barres=cats?`<table class="list stab"><thead><tr><th>Source</th><th class="r">Visiteurs</th><th class="r">Part</th></tr></thead><tbody>${cats.map(c=>{ const max=Math.max(1,...cats.map(x=>x.y)); return `<tr><td><span class="sbar" style="width:${Math.max(2,Math.round(c.y/max*100))}%"></span><span class="slab">${esc(c.x)}</span></td><td class="r num">${c.y.toLocaleString('fr-FR')}</td><td class="r num">${pc(c.y)}</td></tr>`; }).join('')}</tbody></table>`:statsTable(null,['Source','Visiteurs']);
+  const doms=src&&src.domaines.length?`<table class="list stab"><thead><tr><th>Site d’origine</th><th>Catégorie</th><th class="r">Visiteurs</th></tr></thead><tbody>${src.domaines.map(r=>{ const max=src.domaines[0].y||1; return `<tr><td><span class="sbar" style="width:${Math.max(2,Math.round(r.y/max*100))}%"></span><span class="slab">${esc(r.x)}</span></td><td class="small muted">${esc(r.categorie)}</td><td class="r num">${r.y.toLocaleString('fr-FR')}</td></tr>`; }).join('')}</tbody></table>`:statsTable(null,['Site','Visiteurs'],'Aucun site d’origine sur cette période.');
+  return `<div class="panel"><h2>Sources des visiteurs</h2>
+    <div class="grid2"><div><h3 class="small" style="margin:0 0 6px">Par catégorie</h3>${barres}</div><div><h3 class="small" style="margin:0 0 6px">Principaux sites d’origine</h3>${doms}</div></div>
+    ${src&&src.utm&&src.utm.length?`<h3 class="small" style="margin:10px 0 6px">Liens avec étiquette (utm_source)</h3>${statsTable(src.utm,['Étiquette','Visiteurs'])}`:''}
+    <ul class="small muted" style="margin:8px 0 0;padding-left:18px">
+      <li><strong>Accès direct ou lien collé</strong> : adresse tapée, favori, ou lien partagé dans WhatsApp, un SMS, un e-mail ou une application (ils ne transmettent pas leur provenance).</li>
+      <li>Seuls les vrais visiteurs sont comptés (au moins 30 s sur une page avec une interaction) : les robots ne le sont jamais.</li>
+      <li>Seul le nom du site d’origine est enregistré, jamais l’adresse complète ni les mots recherchés. Pour suivre un lien partagé, ajoutez-lui une étiquette, ex. <code>?utm_source=linkedin</code>.</li></ul></div>`;
+}
 V['admin-stats'] = ()=>{
   if(!st.admin) return adminLogin();
   const p=STATS_PERIODS.some(x=>x[0]===st.stP)?st.stP:'30d'; loadStats(p);
@@ -1456,6 +1471,7 @@ V['admin-stats'] = ()=>{
     ${kpi('Pages vues par des robots',rb?n(rb.pages):'—',rb&&rb.requetes?`${pct(rb.requetesRobots/rb.requetes,0).replace('+','')} des requêtes reçues par le serveur`:'')}</div>
     ${statsTable(rb?rb.liste.map(x=>({x:`${x.nom} · ${x.type}`,y:x.pages})):null,['Robot · type','Pages vues'],rb?'Aucun robot sur cette période.':'')}
     <p class="small muted" style="margin:6px 0 0">Robots déclarés : lus dans le journal du serveur (navigateur annoncé), sans adresse IP${rb?` ; ${rb.jours===1?'aujourd’hui':rb.jours+' derniers jours'}${p==='90day'||p==='12month'?' (le journal du serveur garde 30 jours)':''}, mis à jour le ${esc(new Date(rb.maj).toLocaleString('fr-FR',{timeZone:'America/Montreal',dateStyle:'short',timeStyle:'short'}))} (heure de Montréal)`:''}. Ils ne sont jamais comptés dans les vrais visiteurs.</p></div>
+  ${statsSources(ok?d.sources:null)}
   <div class="grid2">
     <div class="panel"><h2>Utilisation des modules</h2>${statsTable(ok?d.modules:null,['Module','Pages vues'])}</div>
     <div class="panel"><h2>Pages les plus vues</h2>${statsTable(ok?d.pages:null,['Page','Pages vues'])}</div>
@@ -1463,7 +1479,6 @@ V['admin-stats'] = ()=>{
     <div class="panel"><h2>Pages d’arrivée</h2>${statsTable(ok?d.entries:null,['Page','Visites'])}</div>
     <div class="panel"><h2>Pays</h2>${statsTable(ok?d.countries:null,['Pays','Visiteurs'])}</div>
     <div class="panel"><h2>Appareils</h2>${statsTable(ok?d.devices:null,['Appareil','Visiteurs'])}</div>
-    <div class="panel"><h2>Sites d’origine</h2>${statsTable(ok?d.referrers:null,['Site','Visites'],'Aucun site d’origine (accès direct ou moteurs de recherche sans information).')}</div>
     <div class="panel"><h2>Navigateurs</h2>${statsTable(ok?d.browsers:null,['Navigateur','Visiteurs'])}</div>
   </div>
   <ul class="small muted" style="margin:0;padding-left:18px">
@@ -1738,7 +1753,7 @@ V.confidentialite = ()=>{ let off=false; try{ off=localStorage.getItem('noStats'
   <div class="panel"><h2>Ce que nous enregistrons</h2>
     <div class="tscroll"><table class="list atab"><thead><tr><th>Donnée</th><th>Pourquoi</th><th>Durée</th></tr></thead><tbody>
       <tr><td><strong>Données de protection</strong><br><span class="small muted">cookie technique et informations techniques rendues illisibles</span></td><td>Empêcher les votes multiples, les robots et les abus</td><td>30 jours</td></tr>
-      <tr><td><strong>Mesure d'audience</strong><br><span class="small muted">aucun cookie : un identifiant anonyme est calculé à partir d'informations techniques brouillées (adresse IP et navigateur, qui ne sont pas conservées) et change chaque mois ; seul le réseau d'origine est gardé, tronqué (ex. 52.71.0.0 : il indique le fournisseur d'accès, pas la personne)</span></td><td>Statistiques de fréquentation : pages vues, nouveaux visiteurs et visiteurs qui reviennent dans le mois</td><td>Statistiques : 25 mois</td></tr>
+      <tr><td><strong>Mesure d'audience</strong><br><span class="small muted">aucun cookie : un identifiant anonyme est calculé à partir d'informations techniques brouillées (adresse IP et navigateur, qui ne sont pas conservées) et change chaque mois ; seul le réseau d'origine est gardé, tronqué (ex. 52.71.0.0 : il indique le fournisseur d'accès, pas la personne) ; pour la provenance, seul le nom du site d'où vous venez est noté (ex. google.com), jamais l'adresse de la page ni vos recherches</span></td><td>Statistiques de fréquentation : pages vues, nouveaux visiteurs et visiteurs qui reviennent dans le mois</td><td>Statistiques : 25 mois</td></tr>
       <tr><td><strong>Votes et propositions</strong></td><td>Afficher les votes et l'historique des valeurs</td><td>Conservés, sans lien avec vous après 30 jours</td></tr>
       <tr><td><strong>Questionnaire Témoignages</strong><br><span class="small muted">vos réponses, sans nom ni e-mail ; pour limiter à une réponse par personne, un cookie technique et une empreinte illisible de votre connexion</span></td><td>Statistiques par pays et par zone (affichées à partir de 5 réponses), témoignage publié avec votre accord</td><td>Réponses conservées ; cookie et empreinte : 6 mois</td></tr>
       <tr><td><strong>Message de contact</strong> (et votre email si vous le donnez)</td><td>Vous répondre</td><td>60 jours</td></tr>
@@ -1879,9 +1894,17 @@ function statsCharger(){
   document.head.appendChild(s);
 }
 function statsEnvoyer(f){ if(!window.SITE_STATS||statsRefus()) return; if(statsPret&&window.umami) f(); else { statsFile.push(f); statsCharger(); } }
+// Étiquette utm_source du lien d'arrivée (ex. ?utm_source=linkedin), nettoyée ; envoyée une seule fois, avec la première page vue
+let statsUtm=null; try{ const u=new URLSearchParams(location.search).get('utm_source'); if(u) statsUtm=u.toLowerCase().replace(/[^a-z0-9._-]/g,'').slice(0,40)||null; }catch(e){}
+function statsSource(p){
+  // Site d'origine : seulement son domaine (jamais l'adresse complète ni les mots recherchés)
+  try{ p.referrer=p.referrer?new URL(p.referrer).origin+'/':''; }catch(e){ p.referrer=''; }
+  if(statsUtm){ p.url+=(p.url.includes('?')?'&':'?')+'utm_source='+encodeURIComponent(statsUtm); statsUtm=null; }
+  return p;
+}
 function trackPage(view){
   if(view.startsWith('admin')||statsDerniere===view) return; statsDerniere=view;   // l'espace admin n'est jamais compté
-  const t=PAGE_NOMS[view]||view; statsEnvoyer(()=>window.umami.track(p=>({...p, url:ROUTES[view]||'/'+view, title:t})));
+  const t=PAGE_NOMS[view]||view; statsEnvoyer(()=>window.umami.track(p=>statsSource({...p, url:ROUTES[view]||'/'+view, title:t})));
 }
 function trackEvent(nom,data){ if(location.hash.startsWith('#admin')) return; statsEnvoyer(()=>window.umami.track(nom,data||{})); }
 /* Comportement humain : temps passé page visible + au moins une interaction (clic, touche, défilement, toucher).
