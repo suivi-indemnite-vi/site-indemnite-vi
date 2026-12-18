@@ -2073,7 +2073,12 @@ function epTable(){
   const all=epRows().sort((a,b)=>{ const x=f(a), y=f(b); if(x==null||y==null) return (x==null)-(y==null);
     const d=typeof x==='string'?x.localeCompare(y,'fr'):x-y; return so.asc?d:-d; });
   const rows=all.map((o,i)=>({...o,rang:i+1})).filter(o=>!q||o.z.includes(q)||o.pays.includes(q));
-  const ic=o=>o.prec==='repli'||o.why?' <span title="Estimation moins précise : voir le simulateur">⚠</span>':o.prec==='general'?' <span title="Niveau général des prix (pas de détail par poste)">≈</span>':'';
+  const ic=o=>{ const w=[];
+    if(o.prec==='repli') w.push(`pas de donnée de prix fiable : estimation reprise d’un pays voisin (${titleCase(o.voisin||'')})`);
+    if(o.why) w.push(`estimation non mise à jour depuis ${o.an} (${o.why})`);
+    cpiWarnings(EP.pays[o.pays]?.ipc||o.z).forEach(x=>w.push(x.charAt(0).toLowerCase()+x.slice(1)));
+    if(w.length){ const t='Estimation moins précise : '+w.join(' ; ')+'.'; return ` <span class="eptip" tabindex="0" role="img" aria-label="${esc(t)}" title="${esc(t)}">⚠</span>`; }
+    return o.prec==='general'?' <span class="eptip" tabindex="0" title="Niveau général des prix du pays (pas de détail par poste)" aria-label="Niveau général des prix du pays">≈</span>':''; };
   const th=([k,l])=>{ const on=k===so.k; return `<th class="${k==='zone'?'':'r'}" aria-sort="${on?(so.asc?'ascending':'descending'):'none'}"><button type="button" class="linkbtn epsort" data-epsort="${k}" title="Trier selon cette colonne">${l}${on?(so.asc?' ▲':' ▼'):''}</button></th>`; };
   const ti=$('#epTabTitle'); if(ti) ti.textContent=`Classement · ${col[1]} (${so.asc?'croissant':'décroissant'})`;
   box.innerHTML=`<div class="tscroll cmptab"><table class="list"><thead><tr><th class="r">#</th>${EP_COLS.map(th).join('')}</tr></thead><tbody>
@@ -2081,7 +2086,7 @@ function epTable(){
       <td class="r num">${ep0(o.ind)} €</td><td class="r num">${ep0(o.tot)} €</td><td class="r num ${o.ep>=0?'up':'down'}"><strong>${ep0(o.ep)} €</strong></td>
       <td class="r num">${o.taux==null?'—':fmt(o.taux*100,0)+' %'}</td><td class="r num">${ep0(o.ep*12)} €</td></tr>`).join('')}
     </tbody></table></div>
-    <p class="small muted" style="margin:0">${rows.length} zone(s) sur ${all.length}. Montants en euros par mois. Cliquez sur le nom d’une colonne pour trier (deuxième clic : ordre inverse). ≈ : niveau général des prix du pays (pas de détail par poste) ; ⚠ : estimation moins précise (voir la <a href="/epargne-methodologie">méthodologie</a>). Toucher une zone ouvre le simulateur.</p>`;
+    <p class="small muted" style="margin:0">${rows.length} zone(s) sur ${all.length}. Montants en euros par mois. Cliquez sur le nom d’une colonne pour trier (deuxième clic : ordre inverse). ≈ : niveau général des prix du pays (pas de détail par poste) ; ⚠ : estimation moins précise, survolez ou touchez le symbole pour savoir pourquoi (voir aussi la <a href="/epargne-methodologie">méthodologie</a>). Toucher une zone ouvre le simulateur.</p>`;
 }
 async function epMount(view){
   if(view==='epargne'){ epDraw(); return; }
