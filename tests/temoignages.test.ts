@@ -32,6 +32,7 @@ describe('témoignages : contrôle d’une réponse', () => {
     const err = (p: object) => (temValider(corps(p), ctx) as any).error;
     expect(err({ zone: 'ATLANTIDE' })).toBeTruthy(); expect(err({ zone: 'constructor' })).toBeTruthy();
     expect(err({ debut: '2027-01', fin: '2027-06' })).toBeTruthy(); expect(err({ debut: '2024-01' })).toMatch(/24 mois/);
+    expect(err({ debut: '2025-08', fin: '2027-08' })).toBeUndefined(); expect(err({ debut: '2025-08', fin: '2027-09' })).toMatch(/24 mois/);   // 24 mois de date à date
     expect(err({ fin: '2025-12' })).toMatch(/avant son début/); expect(err({ fin: null })).toMatch(/mois de fin/); expect(err({ fin: '' })).toMatch(/mois de fin/);
     expect(err({ debut: '2024-01', fin: '2025-06' })).toBeUndefined(); expect(err({ debut: '2026-06', fin: '2028-05' })).toBeUndefined();   // fin prévue dans le futur : VI en cours
     expect(err({ r: { ...reponses(), logt: undefined } })).toBeTruthy(); expect(err({ r: { ...reponses(), logt: 'chateau' } })).toBeTruthy();

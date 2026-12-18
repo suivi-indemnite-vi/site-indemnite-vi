@@ -297,6 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.14.10', d:'', items:['Questionnaire Témoignages : un VI de 24 mois dont le mois de fin est le même que le mois de début (août 2025 → août 2027, par exemple) est de nouveau accepté']},
   {v:'1.14.9', d:'', items:['Questionnaire Témoignages : un quartier est proposé aux suivants dès sa première saisie (il fallait 2 réponses identiques auparavant) ; l’espace admin permet toujours de le retirer']},
   {v:'1.14.8', d:'', items:['Espace admin, module « Épargne en VI » : bouton « Mettre à jour taux de change et coût de la vie » (même import que le module Pouvoir d’achat VI) et détail des raisons des estimations non mises à jour ; les estimations sont recalculées dès la fin de l’import', 'Espace admin, module « Épargne en VI » : estimations à surveiller regroupées par pays, avec une pastille de couleur par problème (non mise à jour, pays voisin, indice des prix particulier) et une légende']},
   {v:'1.14.7', d:'', items:['Espace admin : un échec marqué « vu » dans le journal des requêtes n’est plus compté dans le badge « requête(s) en échec » de l’accueil de l’espace admin']},
@@ -2219,7 +2220,7 @@ function temValider(b,ctx){
   const fin=b.fin;
   if(typeof fin!=='string'||!re.test(fin)) return err('Indiquez le mois de fin de votre VI (la fin prévue s’il est en cours).');
   if(fin<b.debut) return err('La fin du VI ne peut pas être avant son début.');
-  if(temMoisN(fin)-temMoisN(b.debut)+1>TEM_DUREE_MAX) return err(`Un VI dure ${TEM_DUREE_MAX} mois au plus : vérifiez les dates.`);
+  if(temMoisN(fin)-temMoisN(b.debut)>TEM_DUREE_MAX) return err(`Un VI dure ${TEM_DUREE_MAX} mois au plus : vérifiez les dates.`);
   let quartier=null;
   if(b.quartier!=null&&String(b.quartier).trim()){ const q=String(b.quartier).normalize('NFC').replace(/\s+/g,' ').trim();
     if(q.length<2||q.length>40||!/^[\p{L}\p{N}][\p{L}\p{M}\p{N}' ’\-\/]*$/u.test(q)||/www|http/i.test(q)) return err('Quartier : 2 à 40 caractères ; lettres, chiffres, espaces et tirets seulement.');
@@ -2257,7 +2258,7 @@ function temAgreger(rows){
     else { const o={}; Q.o.forEach(([c])=>o[c]=0); rows.forEach(x=>{ const v=x.r[Q.k]; (Array.isArray(v)?v:[v]).forEach(c=>{ if(c in o) o[c]++; }); }); a.q[Q.k]=o; } }
   for(const [c] of TEM_POSTES){ const v=rows.map(x=>x.m[c]).filter(x=>x!=null); if(v.length>=TEM_SEUIL) a.m[c]={n:v.length, med:temMed(v), q1:temMed(v,0.25), q3:temMed(v,0.75)}; }
   const tot=rows.filter(x=>TEM_POSTES.every(([c])=>x.m[c]!=null)).map(x=>TEM_POSTES.reduce((s,[c])=>s+x.m[c],0)); if(tot.length>=TEM_SEUIL) a.tot={n:tot.length, med:temMed(tot)};
-  const du=rows.filter(x=>x.fin&&x.fin<auj).map(x=>temMoisN(x.fin)-temMoisN(x.debut)+1); if(du.length>=TEM_SEUIL) a.duree=temMed(du);
+  const du=rows.filter(x=>x.fin&&x.fin<auj).map(x=>Math.max(1,temMoisN(x.fin)-temMoisN(x.debut))); if(du.length>=TEM_SEUIL) a.duree=temMed(du);
   // Croisement : situation selon le type de logement (seulement les types comptant assez de réponses)
   TEM_Q.find(Q=>Q.k==='logt').o.forEach(([c])=>{ const g=rows.filter(x=>x.r.logt===c); if(g.length<TEM_SEUIL) return; const l=g.map(x=>x.m.log).filter(x=>x!=null);
     a.parLogt[c]={n:g.length, epargne:Math.round(g.filter(x=>x.r.finmois==='conf'||x.r.finmois==='peu').length/g.length*100), adapt:Math.round(g.reduce((s,x)=>s+x.r.adapt,0)/g.length*10)/10, loyer:l.length>=TEM_SEUIL?temMed(l):null}; });
