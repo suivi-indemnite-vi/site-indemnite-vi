@@ -333,6 +333,9 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.14.1
+- Accueil et feuille de route : le module à venir sur l’assurance santé s’appelle désormais « Assurance santé en VI »
+
 ### Version 1.14.0
 - Nouveau module « Témoignages de VI » : questionnaire anonyme pour les volontaires en cours ou anciens (logement, budget, transports, fins de mois, satisfaction), avec un témoignage libre facultatif relu avant publication
 - Résultats visibles par tous : statistiques du monde entier (carte et classement des pays), puis par pays et par zone, comparées aux estimations du module Épargne ; un groupe ne s’affiche qu’à partir de 5 réponses
@@ -359,13 +362,6 @@ Deux branches seulement :
 - Espace admin : nouveau bloc « Prochaines requêtes » : dernière et prochaine requête de chaque source (date et heure de Montréal), avec la date de reprise quand une source est en pause
 - Collecte : chaque source n’est plus interrogée que lorsqu’une nouvelle valeur peut paraître (taux de change chaque jour ; indices du coût de la vie chaque jour à partir du 10 du mois jusqu’à réception, le lundi pour une source sans nouveauté depuis 45 jours ; Journal officiel chaque jour autour de la fin de trimestre, sinon le lundi ; part fixe le lundi) ; un import lancé à la main interroge toujours la source
 - Journal des requêtes : quand un texte de Légifrance n’est pas reçu, le calcul de la part fixe l’indique clairement au lieu d’évoquer un changement de format
-
-### Version 1.12.0
-- Coût de la vie pour presque toutes les zones d’indemnité : indice de la ville quand il est publié (États-Unis, Brésil, Australie, Japon, Inde, Italie, Suisse, Allemagne, Russie, Maroc, Cameroun, Pologne, Nigeria, Abou Dhabi), sinon indice du pays entier (FMI) ; pouvoir d’achat, inflation, historique, comparaison et PDF disponibles partout
-- Avertissement ⚠ sous le choix de la zone quand l’indice utilisé ne correspond pas exactement à la zone (indice du pays ou de la région, série en retard ou interrompue, historique court)
-- Nouvelle page « Indice utilisé pour chaque zone », avec recherche
-- Comparaison entre pays : le graphique « Évolution dans le temps » a son propre choix de donnée (indemnité en euros, taux de change, coût de la vie ou pouvoir d’achat)
-- Canada : les indices d’Ottawa, Toronto et Vancouver sont de nouveau mis à jour chaque mois (seul Montréal l’était) ; Vancouver utilisait par erreur l’indice du Canada entier
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

@@ -285,7 +285,7 @@ V.accueil = ()=>`
     <a class="mod on" href="/pouvoir-achat"><h3>Pouvoir d’achat VI</h3><span class="muted small">Indemnité actuelle, pouvoir d'achat, historique, grille des indemnités.</span></a>
     <a class="mod on" href="/epargne"><h3>Épargne en VI</h3><span class="muted small">Ce qu’il vous reste chaque mois et sur tout le VI selon la zone, vos dépenses et le taux de change ; comparaison entre pays.</span></a>
     <a class="mod on" href="/temoignages"><h3>Témoignages de VI</h3><span class="muted small">Logement, budget, fins de mois, satisfaction : les réponses des volontaires à un questionnaire anonyme, dans le monde et par pays.</span></a>
-    ${['Fiscalité du VI','Logement en VI et remboursement par l\'entreprise','Remboursement des frais de bagages et transports en VI','Assurance santé April en VI','Fin de VI','Carte du monde des VI'].map(t=>
+    ${['Fiscalité du VI','Logement en VI et remboursement par l\'entreprise','Remboursement des frais de bagages et transports en VI','Assurance santé en VI','Fin de VI','Carte du monde des VI'].map(t=>
       `<div class="mod off" aria-disabled="true"><span class="badge">🚧 Bientôt disponible</span><h3>${t}</h3></div>`).join('')}
   </section>
   <section class="grid2" aria-label="Nouveautés et prochaines fonctionnalités">
@@ -297,6 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.14.1', d:'', items:['Accueil et feuille de route : le module à venir sur l’assurance santé s’appelle désormais « Assurance santé en VI »']},
   {v:'1.14.0', d:'', items:['Nouveau module « Témoignages de VI » : questionnaire anonyme pour les volontaires en cours ou anciens (logement, budget, transports, fins de mois, satisfaction), avec un témoignage libre facultatif relu avant publication', 'Résultats visibles par tous : statistiques du monde entier (carte et classement des pays), puis par pays et par zone, comparées aux estimations du module Épargne ; un groupe ne s’affiche qu’à partir de 5 réponses', 'Réponses réservées aux volontaires : question d’entrée avec vérification anti-robot, une réponse par personne tous les 6 mois, aucun nom ni e-mail demandé', 'Quartier de résidence : les quartiers les plus choisis sont proposés, un nouveau quartier s’ajoute quand deux personnes l’indiquent', 'Espace admin : nouveau module « Témoignages » pour relire les témoignages, retirer un quartier ou supprimer une réponse']},
   {v:'1.13.0', d:'', items:['Nouveau module « Épargne en VI » : simulateur de l’épargne possible chaque mois et sur toute la durée du VI (6 à 24 mois), selon la zone, l’indemnité VIE ou VIA et vos dépenses ; rien de ce que vous saisissez n’est envoyé ni enregistré', 'Dépenses pré-remplies pour chaque zone : estimation pour un même volontaire « type » (personne seule, locataire), à partir des dépenses des moins de 25 ans en France (INSEE) et des niveaux de prix de chaque pays (Banque mondiale), mise à jour avec l’inflation et le taux de change de la zone ; à adapter à votre situation', 'Épargne réelle sur une période passée : choisissez le début et la fin de votre VI ; chaque mois, indemnité versée, taux de change réel et prix du mois, avec graphiques', 'Comparaison de l’épargne entre pays pour une situation similaire : carte selon la donnée choisie (épargne, part épargnée, dépenses ou indemnité) et classement de toutes les zones, triable en cliquant sur le nom de chaque colonne', 'Logement pris en charge par l’entreprise : aide au logement dans le simulateur et case « logement pris en charge à 100 % » dans la comparaison, avec la réduction de 20 % de l’indemnité géographique', 'Nouvelle page « Méthodologie de l’épargne » : calcul, sources et limites des estimations']},
   {v:'1.12.2', d:'', items:['Journal des requêtes : date et heure (Montréal) de chaque problème dans l’encadré rouge, du plus récent au plus ancien', 'Espace admin : bloc « Prochaines requêtes » replié par défaut (une ligne de résumé, clic pour le détail)', 'Coût de la vie : quand le FMI change l’année de base d’un indice sans mois commun avec l’ancienne (Libye : base 2008 puis base 2024), les nouveaux mois sont désormais raccordés automatiquement au lieu d’être refusés']},
@@ -349,7 +350,7 @@ const ROADMAP=[
     ['Pratiques des entreprises','Logement fourni, prime ou remboursement : la répartition par pays et par secteur.']]},
   {t:'Module Remboursement des frais de bagages et transports en VI', items:[
     ['Frais de voyage et de bagages','Ce qui peut être pris en charge, les démarches et les justificatifs à garder, avec les textes officiels.']]},
-  {t:'Module Assurance santé April en VI', items:[
+  {t:'Module Assurance santé en VI', items:[
     ['Garanties et remboursements','Garanties en clair, guides pour se faire rembourser (consultation, pharmacie, urgences, hospitalisation), questions fréquentes.'],
     ['Délais de remboursement','Délais constatés par type de soin et par pays, partagés par la communauté.']]},
   {t:'Module Fin de VI', items:[
@@ -1338,7 +1339,7 @@ const adminLogin = ()=>`<section class="view"><h1>Espace administrateur</h1>
 const ADMIN_MODULES=[
   {id:'admin-pouvoir', t:'Pouvoir d’achat VI', d:'Valeurs de l’indemnité, propositions de la communauté, journal des requêtes, historique des modifications, données collectées.'},
   {id:'admin-temoignages', t:'Témoignages de VI', d:'Réponses au questionnaire, témoignages libres à relire avant publication, quartiers proposés.'},
-  ...['Fiscalité du VI','Logement en VI et remboursement par l\'entreprise','Remboursement des frais de bagages et transports en VI','Assurance santé April en VI','Fin de VI','Carte du monde des VI'].map(t=>({t}))];
+  ...['Fiscalité du VI','Logement en VI et remboursement par l\'entreprise','Remboursement des frais de bagages et transports en VI','Assurance santé en VI','Fin de VI','Carte du monde des VI'].map(t=>({t}))];
 const adminHead=(title,back)=>`<div class="toolbar" style="justify-content:space-between;align-items:flex-end"><div>${back?'<a href="/#admin" class="small">← Tous les modules (administration)</a>':''}<h1 style="margin:${back?'4px':'0'} 0 0">${title}</h1></div><button class="btn ghost" type="button" id="logout">Se déconnecter</button></div>`;
 V.admin = ()=>{
   if(!st.admin) return adminLogin();
