@@ -297,7 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
-  {v:'1.14.8', d:'', items:['Espace admin, module « Épargne en VI » : bouton « Mettre à jour taux de change et coût de la vie » (même import que le module Pouvoir d’achat VI) et détail des raisons des estimations non mises à jour ; les estimations sont recalculées dès la fin de l’import']},
+  {v:'1.14.8', d:'', items:['Espace admin, module « Épargne en VI » : bouton « Mettre à jour taux de change et coût de la vie » (même import que le module Pouvoir d’achat VI) et détail des raisons des estimations non mises à jour ; les estimations sont recalculées dès la fin de l’import', 'Espace admin, module « Épargne en VI » : estimations à surveiller regroupées par pays, avec une pastille de couleur par problème (non mise à jour, pays voisin, indice des prix particulier) et une légende']},
   {v:'1.14.7', d:'', items:['Espace admin : un échec marqué « vu » dans le journal des requêtes n’est plus compté dans le badge « requête(s) en échec » de l’accueil de l’espace admin']},
   {v:'1.14.6', d:'', items:['Comparaison de l’épargne : le symbole ⚠ apparaît pour toutes les zones à surveiller (comme dans le simulateur) et une bulle explique le problème de chaque pays au survol ou au toucher', 'Espace admin : nouveau module « Épargne en VI » pour contrôler les estimations (zones sans estimation, estimations à surveiller, fraîcheur des sources, fréquentation)']},
   {v:'1.14.5', d:'', items:['Résultats (Monde et Par pays) : la proportion de VIE et de VIA est affichée dans les chiffres clés, sur la carte (infobulle et donnée « Part de VIA »), dans le classement des pays, le tableau des zones et l’évolution dans le temps']},
@@ -2606,6 +2606,9 @@ document.addEventListener('input',e=>{ if(e.target.id==='tfQuartier') temQFiltre
 
 /* ---------- Espace admin : témoignages à relire, réponses reçues, quartiers ---------- */
 /* ---------- Administration · Épargne en VI (contrôle, lecture seule) ---------- */
+// Types de problème (admin) : non mise à jour (rouge), pays voisin (orange), indice des prix particulier (gris)
+const EP_ADM_T=[['maj','bad','⏸','Non mise à jour'],['voisin','mid','↔','Pays voisin'],['indice','','📉','Indice des prix particulier']];
+function epAdmTypes(o){ const t=[]; if(o.why) t.push('maj'); if(o.prec==='repli') t.push('voisin'); if(cpiWarnings(EP.pays[o.pays]?.ipc||o.z).length) t.push('indice'); return t; }
 function epAdmEtat(){ if(!EP||!H) return null;
   const est=epEstimates(), cur=cmpData().zones.filter(Z=>epRow(Z)), sans=cur.filter(Z=>!est[Z.z]);
   const warn=Object.values(est).map(o=>({o,w:epWarns(o)})).filter(x=>x.w.length);
@@ -2618,7 +2621,10 @@ V['admin-epargne']=()=>{
   loadStats('30d'); const sd=st.statsData['30d'], pg=sd&&!sd.indisponible&&sd.pages?sd.pages.filter(r=>/epargne/.test(r.x)):null;
   const kpi=(l,v,sub,c)=>`<div class="tkpi"><b class="num ${c||''}">${v}</b><span class="small"><strong>${l}</strong>${sub?`<br><span class="muted">${sub}</span>`:''}</span></div>`;
   const nP=Object.keys(EP.pays).length, prec=k=>Object.values(EP.pays).filter(P=>P.prec===k).length;
-  const warn=[...e.warn].sort((a,b)=>b.w.length-a.w.length||a.o.z.localeCompare(b.o.z));
+  const rk=o=>{ const t=epAdmTypes(o); return (t.includes('maj')?4:0)+(t.includes('voisin')?2:0)+(t.includes('indice')?1:0); };
+  const gp={}; e.warn.forEach(x=>(gp[x.o.pays]??=[]).push(x));
+  const grp=Object.entries(gp).map(([p,l])=>({p,l:l.sort((a,b)=>rk(b.o)-rk(a.o)||a.o.z.localeCompare(b.o.z)),r:Math.max(...l.map(x=>rk(x.o)))})).sort((a,b)=>b.r-a.r||a.p.localeCompare(b.p));
+  const warn=grp.flatMap(g=>g.l);
   return `<section class="view">${adminHead('Administration · Épargne en VI',true)}
   <p class="muted" style="margin:0">Le module ne garde aucune saisie des visiteurs : cet espace sert seulement à contrôler les estimations de dépenses, calculées à partir des sources publiques. Rien ne s’y modifie à la main.</p>
   <div class="tkpis">${kpi('Zones en vigueur estimées',`${e.cur.length-e.sans.length} / ${e.cur.length}`,'zones avec une indemnité ces 6 derniers mois',e.sans.length?'down':'up')}
@@ -2632,8 +2638,9 @@ V['admin-epargne']=()=>{
   <div class="panel"><h2>Zones sans estimation</h2>${e.sans.length?`<p class="small" style="margin:0 0 6px">Ces zones ont une indemnité mais aucun pays correspondant dans les estimations : elles n’apparaissent ni dans le simulateur ni dans la comparaison. Relancer le calcul des estimations après avoir ajouté le pays.</p><ul>${e.sans.map(Z=>`<li>${esc(zoneLabel(Z.z))} <span class="muted small">(pays : ${esc(titleCase(Z.pays))})</span></li>`).join('')}</ul>`:'<p class="small muted" style="margin:0">✓ Aucune : toutes les zones en vigueur ont une estimation.</p>'}</div>
   <div class="panel"><h2>Estimations à surveiller (${warn.length})</h2>
     <p class="small muted" style="margin:0 0 6px">Si le nombre d’estimations non mises à jour augmente, relancer le calcul des estimations avec des sources plus récentes.</p>
-    <div class="tscroll"><table class="list"><thead><tr><th>Zone</th><th class="r">Dépenses estimées</th><th>Raison</th></tr></thead><tbody>
-    ${warn.map(({o,w})=>`<tr><td>${esc(zoneLabel(o.z))}</td><td class="r num">${fmt(o.tot,0)} €</td><td class="small">${w.map(esc).join(' ; ')}</td></tr>`).join('')}</tbody></table></div></div>
+    <p class="small" style="margin:0 0 8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">Légende : ${EP_ADM_T.map(([k,c,i,l])=>`<span class="pill ${c}">${i} ${l} · ${warn.filter(x=>epAdmTypes(x.o).includes(k)).length}</span>`).join('')}</p>
+    <div class="tscroll"><table class="list"><thead><tr><th>Zone</th><th>Problème</th><th class="r">Dépenses estimées</th><th>Détail</th></tr></thead><tbody>
+    ${grp.map(g=>(g.l.length>1?`<tr><td colspan="4" style="background:var(--surface-2,rgba(127,127,127,.12));font-weight:700">${esc(titleCase(g.p))} <span class="muted small">· ${g.l.length} zones</span></td></tr>`:'')+g.l.map(({o,w})=>{ const ty=epAdmTypes(o); return `<tr style="border-left:4px solid var(--${ty.includes('maj')?'down':ty.includes('voisin')?'warn':'line'})"><td${g.l.length>1?' style="padding-left:22px"':''}><strong>${esc(zoneLabel(o.z))}</strong></td><td><span style="display:flex;gap:4px;flex-wrap:wrap">${EP_ADM_T.filter(t=>ty.includes(t[0])).map(([k,c,i,l])=>`<span class="pill ${c}" style="white-space:nowrap">${i} ${l}</span>`).join('')}</span></td><td class="r num">${fmt(o.tot,0)} €</td><td class="small muted">${w.map(esc).join(' ; ')}</td></tr>`; }).join('')).join('')}</tbody></table></div></div>
   <div class="panel"><h2>Fraîcheur des sources</h2><ul class="small" style="margin:0">
     <li>Prix par pays : Banque mondiale, programme de comparaison internationale, relevé de <strong>${EP.annee}</strong> (repli : relevé de 2017 ou niveau général des prix).</li>
     <li>Base France : INSEE, enquête Budget de famille 2017 (moins de 25 ans), portée en ${EP.annee} avec l’indice des prix Eurostat.</li>
