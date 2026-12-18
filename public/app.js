@@ -2046,12 +2046,13 @@ V['epargne-pays']=()=>{
   <div class="note">Ce comparateur reprend les <strong>montants estimés</strong> du simulateur (et non vos saisies) pour comparer l’épargne possible dans chaque zone pour une <strong>situation similaire</strong> : le même volontaire « type » (personne seule, locataire, mode de vie simple) partout ; seuls l’indemnité officielle et les prix sur place changent. Votre épargne réelle dépend de vos dépenses : <a href="/epargne">faites le calcul avec le simulateur</a>.</div>
   <div class="toolbar">${modeToggle()}
     <div class="field"><label for="epTri">Donnée affichée</label><select id="epTri">${Object.entries(EP_TRI).map(([k,[l]])=>`<option value="${k}" ${k===tri?'selected':''}>${l}</option>`).join('')}</select></div>
-    <div class="field"><label for="epQ">Rechercher</label><input type="search" id="epQ" placeholder="Pays ou ville…" value="${esc(st.epQ||'')}" autocomplete="off"></div>
     <div class="field"><label class="apichk" for="epLog"><input type="checkbox" id="epLog" ${st.epLog?'checked':''}> Logement pris en charge à 100 % par l’entreprise</label>
       <span class="small muted">Loyer et charges retirés des dépenses ; indemnité géographique réduite de 20 %.</span></div></div>
   <div class="panel cmpmap"><div class="phead"><h2 style="margin:0" id="epMapTitle">${esc(EP_TRI[tri][0])} · ${st.mode.toUpperCase()}</h2></div>
     <div id="epMap" class="mapbox"><p class="muted" style="margin:0;padding:20px">Chargement de la carte…</p></div><div id="epLegend" class="maplegend"></div></div>
-  <div class="panel"><div id="epTable"></div></div>
+  <div class="panel"><h2 style="margin:0" id="epTabTitle">Classement</h2>
+    <div class="toolbar"><div class="field"><label for="epQ">Rechercher dans le classement</label><input type="search" id="epQ" placeholder="Pays ou ville…" value="${esc(st.epQ||'')}" autocomplete="off"></div></div>
+    <div id="epTable"></div></div>
   </section>`;
 };
 function epTable(){
@@ -2063,8 +2064,8 @@ function epTable(){
   const rows=all.map((o,i)=>({...o,rang:i+1})).filter(o=>!q||o.z.includes(q)||o.pays.includes(q));
   const ic=o=>o.prec==='repli'||o.why?' <span title="Estimation moins précise : voir le simulateur">⚠</span>':o.prec==='general'?' <span title="Niveau général des prix (pas de détail par poste)">≈</span>':'';
   const th=([k,l])=>{ const on=k===so.k; return `<th class="${k==='zone'?'':'r'}" aria-sort="${on?(so.asc?'ascending':'descending'):'none'}"><button type="button" class="linkbtn epsort" data-epsort="${k}" title="Trier selon cette colonne">${l}${on?(so.asc?' ▲':' ▼'):''}</button></th>`; };
-  box.innerHTML=`<h2 style="margin:0">Classement · ${esc(col[1])} (${so.asc?'croissant':'décroissant'})</h2>
-    <div class="tscroll cmptab"><table class="list"><thead><tr><th class="r">#</th>${EP_COLS.map(th).join('')}</tr></thead><tbody>
+  const ti=$('#epTabTitle'); if(ti) ti.textContent=`Classement · ${col[1]} (${so.asc?'croissant':'décroissant'})`;
+  box.innerHTML=`<div class="tscroll cmptab"><table class="list"><thead><tr><th class="r">#</th>${EP_COLS.map(th).join('')}</tr></thead><tbody>
     ${rows.map(o=>`<tr><td class="r num muted">${o.rang}</td><td><a href="/epargne" data-zone="${esc(o.z)}">${esc(zoneLabel(o.z))}</a>${ic(o)}</td>
       <td class="r num">${ep0(o.ind)} €</td><td class="r num">${ep0(o.tot)} €</td><td class="r num ${o.ep>=0?'up':'down'}"><strong>${ep0(o.ep)} €</strong></td>
       <td class="r num">${o.taux==null?'—':fmt(o.taux*100,0)+' %'}</td><td class="r num">${ep0(o.ep*12)} €</td></tr>`).join('')}
