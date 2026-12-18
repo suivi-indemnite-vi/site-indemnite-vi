@@ -6,7 +6,8 @@ import { headers } from 'next/headers';
 import { reseauTronque } from '@/lib/reseau';
 import type { Metadata } from 'next';
 import { reglagesSite, jsonScript } from '@/lib/site';
-import { PAGES, type Page } from '@/lib/pages';
+import { type Page } from '@/lib/pages';
+import { contenuSeo } from '@/lib/contenu-seo';
 
 /**
  * Pages publiques : reprise fidèle de la maquette validée. Une adresse par page (/pouvoir-achat, /historique…) ;
@@ -41,9 +42,8 @@ export default async function PageSite({ page }: { page: Page }) {
   const version = v && /^v\d/.test(v) ? v
     : `v${pkg.version} en préparation${process.env.GIT_SHA ? ` · ${process.env.GIT_SHA.slice(0, 7)}` : ''}`;
   const site = reglagesSite();
-  // Contenu écrit par le serveur dans la zone principale : titre et description de la page, et liens vers les autres pages
-  const apercuSeo = `<h1>${esc(page.titre)}</h1><p>${esc(page.description)}</p><ul>${PAGES.filter(p => p.vue !== page.vue)
-    .map(p => `<li><a href="${p.chemin}">${esc(p.titre)}</a></li>`).join('')}</ul>`;
+  // Contenu écrit par le serveur dans la zone principale : texte et montants de la page, liens vers les autres pages
+  const apercuSeo = await contenuSeo(page);
   const jsonLd: object[] = [{ '@context': 'https://schema.org', '@type': 'WebSite', name: site.nom, url: base() + '/', description: site.description, inLanguage: 'fr' }];
   // Fil d'Ariane (accueil › page) : aide Google à présenter l'adresse de la page dans ses résultats
   if (page.chemin !== '/') jsonLd.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
