@@ -13,7 +13,7 @@ import { SERIES, SOURCES, seriesNationales, type Serie, type Src } from './serie
 import { chargerEtats, aInterroger, regleDe } from './calendrier';
 
 /** Un point d'une série : niveau de l'indice (v), ou rapport au mois précédent (r = 1,004 pour +0,4 %) */
-type Pt = { m: string; v?: number; r?: number };
+export type Pt = { m: string; v?: number; r?: number };
 type Lu = Map<string, Pt[]>;
 type Reader = (e: Entry, series: Serie[], last: Map<string, string | null>) => Promise<Lu | null>;
 
@@ -251,6 +251,19 @@ const R: Record<Src, Reader> = {
 /** Libellé de la base, enregistré avec la source (affiché sur le site) */
 const BASE: Partial<Record<Src, string>> = { statcan: '2002 = 100', bls: '1982-84 = 100', ibge: 'déc. 2013 = 100', abs: 'sept. 2025 = 100', estat: '2025 = 100', mospi: '2012 = 100', istat: '2025 = 100', zurich: 'déc. 2010 = 100', geneve: 'déc. 2010 = 100', hcp: '2017 = 100', cameroun: '2022 = 100', scad: '2024 = 100', gus: '4e trim. 2013 = 100', destatis: '2020 = 100', cbr: 'déc. 2015 = 100', nigeria: 'nov. 2009 = 100', bri: '2010 = 100' };
 
+/** Raccord d'un changement d'année de base sans mois commun : « base Y = 100 » veut dire que la moyenne des 12 mois de Y vaut 100.
+ *  Si les 12 mois de Y sont connus dans la série enregistrée et que leur moyenne s'écarte de 100 de plus de 0,5 %, les nouveaux mois
+ *  (après le dernier mois enregistré) sont multipliés par moyenne ÷ 100. Renvoie le coefficient appliqué, ou null. */
+export function raccordBaseAnnuelle(pts: Pt[], have: Map<string, number>, y: string): number | null {
+  const vals = Array.from({ length: 12 }, (_, i) => have.get(`${y}-${String(i + 1).padStart(2, '0')}`));
+  if (vals.some((v) => v == null)) return null;
+  const k = vals.reduce((a: number, v) => a + (v ?? 0), 0) / 1200;
+  if (Math.abs(k - 1) <= 0.005) return null;
+  let last = ''; for (const m of have.keys()) if (m > last) last = m;
+  let n = 0; for (const p of pts) if (p.v != null && p.m > last) { p.v = r6(p.v * k); n++; }
+  return n ? k : null;
+}
+
 /** Enregistre les nouveaux mois d'une série ; renvoie [ajoutés, refusés] */
 async function enregistrer(db: any, e: Entry, s: Serie, pts: Pt[], baseFmi: Map<string, string>) {
   const rows = await db.select().from(schema.coutVie).where(eq(schema.coutVie.zone, s.cle)).orderBy(asc(schema.coutVie.mois));
@@ -258,13 +271,18 @@ async function enregistrer(db: any, e: Entry, s: Serie, pts: Pt[], baseFmi: Map<
   // Jamais deux sources dans la même série (les bases ne seraient pas comparables)
   if (rows.length && !String(rows.at(-1).source).startsWith(SOURCES[s.src].nom)) { log(e, 'warn', `${s.lib} : série déjà alimentée par une autre source (« ${rows.at(-1).source} »), rien ajouté`); return [0, 0]; }
   const initial = !rows.length, base = s.src === 'fmi' ? baseFmi.get(s.code) : BASE[s.src];
-  const source = `${SOURCES[s.src].nom}${base ? ` (${base})` : ''}${pts.some((p) => p.r != null) ? ', variations enchaînées' : ''}`;
+  let raccorde = false, sansCommun = false;
   let added = 0, refused = 0, prevM: string | null = null, refusees: Set<string> | undefined;
   const sorted = [...new Map(pts.map((p) => [p.m, p])).values()].filter((p) => p.m >= DEBUT && p.m <= curMonth()).sort((a, b) => a.m.localeCompare(b.m));
   // Changement d'année de base chez la source : raccord sur le dernier mois connu des deux côtés (les petites révisions sont ignorées)
   const common = sorted.filter((p) => p.v != null && have.has(p.m)).at(-1);
   if (common) { const k = have.get(common.m)! / common.v!;
-    if (Math.abs(k - 1) > 0.005) { log(e, 'warn', `${s.lib} : la source a changé de base (${common.m} : ${common.v} au lieu de ${have.get(common.m)}) ; nouveaux mois raccordés (× ${k.toFixed(6)})`); for (const p of sorted) if (p.v != null && p.m > common.m) p.v = r6(p.v * k); } }
+    if (Math.abs(k - 1) > 0.005) { log(e, 'warn', `${s.lib} : la source a changé de base (${common.m} : ${common.v} au lieu de ${have.get(common.m)}) ; nouveaux mois raccordés (× ${k.toFixed(6)})`); for (const p of sorted) if (p.v != null && p.m > common.m) p.v = r6(p.v * k); raccorde = true; } }
+  // Changement de base sans mois commun (FMI, ex. Libye : base 2008 jusqu'en déc. 2024 puis base 2024 dès janv. 2025)
+  const y = s.src === 'fmi' ? /^(\d{4}) = 100$/.exec(base ?? '')?.[1] : undefined;
+  if (y && !raccorde) { const k = raccordBaseAnnuelle(sorted, have, y);
+    if (k != null) { log(e, 'warn', `${s.lib} : la source est passée à la base ${y} = 100 sans mois commun ; nouveaux mois raccordés par la moyenne de ${y} (× ${k.toFixed(6)})`); raccorde = sansCommun = true; } }
+  const source = `${SOURCES[s.src].nom}${sansCommun ? ` (ancienne base, raccordé depuis la base ${base})` : base ? ` (${base})` : ''}${pts.some((p) => p.r != null) ? ', variations enchaînées' : ''}`;
   for (const p of sorted) {
     if (have.has(p.m)) { prevM = p.m; continue; }
     let prev: number | null = null, pm = prevM; if (pm == null) for (const m of have.keys()) if (m < p.m) pm = m; if (pm != null) prev = have.get(pm) ?? null;
