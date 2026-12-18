@@ -296,7 +296,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
-  {v:'1.13.0', d:'', items:['Nouveau module « Épargne en VI » : simulateur de l’épargne possible chaque mois et sur toute la durée du VI (6 à 24 mois), selon la zone, l’indemnité VIE ou VIA et vos dépenses ; rien de ce que vous saisissez n’est envoyé ni enregistré', 'Dépenses pré-remplies pour chaque zone : estimation pour un même volontaire « type » (personne seule, locataire), à partir des dépenses des moins de 25 ans en France (INSEE) et des niveaux de prix de chaque pays (Banque mondiale), mise à jour avec l’inflation et le taux de change de la zone ; à adapter à votre situation', 'Épargne réelle sur une période passée : choisissez le début et la fin de votre VI ; chaque mois, indemnité versée, taux de change réel et prix du mois, avec graphiques', 'Comparaison de l’épargne entre pays : carte et classement de toutes les zones pour une situation similaire', 'Nouvelle page « Méthodologie de l’épargne » : calcul, sources et limites des estimations']},
+  {v:'1.13.0', d:'', items:['Nouveau module « Épargne en VI » : simulateur de l’épargne possible chaque mois et sur toute la durée du VI (6 à 24 mois), selon la zone, l’indemnité VIE ou VIA et vos dépenses ; rien de ce que vous saisissez n’est envoyé ni enregistré', 'Dépenses pré-remplies pour chaque zone : estimation pour un même volontaire « type » (personne seule, locataire), à partir des dépenses des moins de 25 ans en France (INSEE) et des niveaux de prix de chaque pays (Banque mondiale), mise à jour avec l’inflation et le taux de change de la zone ; à adapter à votre situation', 'Épargne réelle sur une période passée : choisissez le début et la fin de votre VI ; chaque mois, indemnité versée, taux de change réel et prix du mois, avec graphiques', 'Comparaison de l’épargne entre pays pour une situation similaire : carte selon la donnée choisie (épargne, part épargnée, dépenses ou indemnité) et classement de toutes les zones, triable en cliquant sur le nom de chaque colonne', 'Nouvelle page « Méthodologie de l’épargne » : calcul, sources et limites des estimations']},
   {v:'1.12.2', d:'', items:['Journal des requêtes : date et heure (Montréal) de chaque problème dans l’encadré rouge, du plus récent au plus ancien', 'Espace admin : bloc « Prochaines requêtes » replié par défaut (une ligne de résumé, clic pour le détail)', 'Coût de la vie : quand le FMI change l’année de base d’un indice sans mois commun avec l’ancienne (Libye : base 2008 puis base 2024), les nouveaux mois sont désormais raccordés automatiquement au lieu d’être refusés']},
   {v:'1.12.1', d:'', items:['Espace admin : chaque échec du journal des requêtes peut être marqué « vu » (un par un ou tous à la fois) pour retirer l’encadré rouge ; la requête reste dans le journal avec son détail', 'Espace admin : filtre par dates (du… au…) dans l’historique des modifications', 'Espace admin : nouveau bloc « Prochaines requêtes » : dernière et prochaine requête de chaque source (date et heure de Montréal), avec la date de reprise quand une source est en pause', 'Collecte : chaque source n’est plus interrogée que lorsqu’une nouvelle valeur peut paraître (taux de change chaque jour ; indices du coût de la vie chaque jour à partir du 10 du mois jusqu’à réception, le lundi pour une source sans nouveauté depuis 45 jours ; Journal officiel chaque jour autour de la fin de trimestre, sinon le lundi ; part fixe le lundi) ; un import lancé à la main interroge toujours la source', 'Journal des requêtes : quand un texte de Légifrance n’est pas reçu, le calcul de la part fixe l’indique clairement au lieu d’évoquer un changement de format']},
   {v:'1.12.0', d:'', items:['Coût de la vie pour presque toutes les zones d’indemnité : indice de la ville quand il est publié (États-Unis, Brésil, Australie, Japon, Inde, Italie, Suisse, Allemagne, Russie, Maroc, Cameroun, Pologne, Nigeria, Abou Dhabi), sinon indice du pays entier (FMI) ; pouvoir d’achat, inflation, historique, comparaison et PDF disponibles partout', 'Avertissement ⚠ sous le choix de la zone quand l’indice utilisé ne correspond pas exactement à la zone (indice du pays ou de la région, série en retard ou interrompue, historique court)', 'Nouvelle page « Indice utilisé pour chaque zone », avec recherche', 'Comparaison entre pays : le graphique « Évolution dans le temps » a son propre choix de donnée (indemnité en euros, taux de change, coût de la vie ou pouvoir d’achat)', 'Canada : les indices d’Ottawa, Toronto et Vancouver sont de nouveau mis à jour chaque mois (seul Montréal l’était) ; Vancouver utilisait par erreur l’indice du Canada entier']},
@@ -1906,7 +1906,7 @@ function epEstimates(){
   const v={}, ms=cmpMonths();
   zs.forEach(Z=>{
     const P=EP.pays[Z.pays], r=rows[Z.z]; if(!P||!r) return;
-    const an=String(P.an), dev=r.dev, cf=cpiOfMonth(Z.z), mAn=ms.filter(m=>m.startsWith(an+'-'));
+    const an=String(P.an), dev=r.dev, cf=cpiOfMonth(P.ipc||Z.z), mAn=ms.filter(m=>m.startsWith(an+'-'));
     const cb=epMoy(mAn.map(cf).filter(x=>x!=null));
     let cn=null, cm=null; for(let i=ms.length-1;i>=0;i--){ const x=cf(ms[i]); if(x!=null){ cn=x; cm=ms[i]; break; } }
     const fxa=dev==='EUR'?1:epMoy(mAn.map(m=>H.fx[dev]?.[H.months.indexOf(m)]).filter(x=>x!=null)), fn=epFx(dev);
@@ -2028,7 +2028,10 @@ document.addEventListener('change',e=>{ const t=e.target; if(!st.ep) return; if(
 document.addEventListener('click',e=>{ if(e.target.closest('#epReset')){ const d=st.ep?.dur; st.ep=null; epInit(); st.ep.dur=d||12; render(); toast('Montants estimés remis.'); } });
 
 /* ---------- Comparaison entre pays ---------- */
+// Données de la carte (et tri par défaut du classement) ; colonnes du classement, triables d'un clic
 const EP_TRI={ep:['Épargne par mois',o=>o.ep], taux:['Part de l’indemnité épargnée',o=>o.taux], dep:['Dépenses estimées',o=>o.tot], ind:['Indemnité',o=>o.ind]};
+const epFmtTri=(k,v)=>v==null?'—':k==='taux'?fmt(v*100,0)+' %':ep0(v)+' €';
+const EP_COLS=[['zone','Zone',o=>zoneLabel(o.z)],['ind','Indemnité',o=>o.ind],['dep','Dépenses estimées',o=>o.tot],['ep','Épargne par mois',o=>o.ep],['taux','Part épargnée',o=>o.taux],['an','Sur 12 mois',o=>o.ep*12]];
 function epRows(){ return Object.values(epEstimates()).map(o=>({...o, ep:o.ind-o.tot, taux:o.ind?(o.ind-o.tot)/o.ind:null})); }
 V['epargne-pays']=()=>{
   if(!EP) return epLoading('Comparaison de l’épargne entre pays');
@@ -2036,34 +2039,41 @@ V['epargne-pays']=()=>{
   return `<section class="view"><h1>Comparaison de l’épargne entre pays</h1>
   <div class="note">Ce comparateur reprend les <strong>montants estimés</strong> du simulateur (et non vos saisies) pour comparer l’épargne possible dans chaque zone pour une <strong>situation similaire</strong> : le même volontaire « type » (personne seule, locataire, mode de vie simple) partout ; seuls l’indemnité officielle et les prix sur place changent. Votre épargne réelle dépend de vos dépenses : <a href="/epargne">faites le calcul avec le simulateur</a>.</div>
   <div class="toolbar">${modeToggle()}
-    <div class="field"><label for="epTri">Classer par</label><select id="epTri">${Object.entries(EP_TRI).map(([k,[l]])=>`<option value="${k}" ${k===tri?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="field"><label for="epTri">Donnée affichée</label><select id="epTri">${Object.entries(EP_TRI).map(([k,[l]])=>`<option value="${k}" ${k===tri?'selected':''}>${l}</option>`).join('')}</select></div>
     <div class="field"><label for="epQ">Rechercher</label><input type="search" id="epQ" placeholder="Pays ou ville…" value="${esc(st.epQ||'')}" autocomplete="off"></div></div>
-  <div class="panel cmpmap"><div class="phead"><h2 style="margin:0">Épargne estimée par mois, en euros · ${st.mode.toUpperCase()}</h2></div>
+  <div class="panel cmpmap"><div class="phead"><h2 style="margin:0" id="epMapTitle">${esc(EP_TRI[tri][0])} · ${st.mode.toUpperCase()}</h2></div>
     <div id="epMap" class="mapbox"><p class="muted" style="margin:0;padding:20px">Chargement de la carte…</p></div><div id="epLegend" class="maplegend"></div></div>
   <div class="panel"><div id="epTable"></div></div>
   </section>`;
 };
 function epTable(){
-  const box=$('#epTable'); if(!box) return; const tri=EP_TRI[st.epTri]?st.epTri:'ep', f=EP_TRI[tri][1];
+  const box=$('#epTable'); if(!box) return;
+  const so=EP_COLS.some(c=>c[0]===st.epSort?.k)?st.epSort:{k:EP_TRI[st.epTri]?st.epTri:'ep', asc:false}, col=EP_COLS.find(c=>c[0]===so.k), f=col[2];
   const q=(st.epQ||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
-  const all=epRows().sort((a,b)=>(f(b)??-1e9)-(f(a)??-1e9)), rows=all.map((o,i)=>({...o,rang:i+1})).filter(o=>!q||o.z.includes(q)||o.pays.includes(q));
+  const all=epRows().sort((a,b)=>{ const x=f(a), y=f(b); if(x==null||y==null) return (x==null)-(y==null);
+    const d=typeof x==='string'?x.localeCompare(y,'fr'):x-y; return so.asc?d:-d; });
+  const rows=all.map((o,i)=>({...o,rang:i+1})).filter(o=>!q||o.z.includes(q)||o.pays.includes(q));
   const ic=o=>o.prec==='repli'||o.why?' <span title="Estimation moins précise : voir le simulateur">⚠</span>':o.prec==='general'?' <span title="Niveau général des prix (pas de détail par poste)">≈</span>':'';
-  box.innerHTML=`<h2 style="margin:0">Classement · ${esc(EP_TRI[tri][0])}</h2>
-    <div class="tscroll cmptab"><table class="list"><thead><tr><th class="r">#</th><th>Zone</th><th class="r">Indemnité</th><th class="r">Dépenses estimées</th><th class="r">Épargne par mois</th><th class="r">Part épargnée</th><th class="r">Sur 12 mois</th></tr></thead><tbody>
+  const th=([k,l])=>{ const on=k===so.k; return `<th class="${k==='zone'?'':'r'}" aria-sort="${on?(so.asc?'ascending':'descending'):'none'}"><button type="button" class="linkbtn epsort" data-epsort="${k}" title="Trier selon cette colonne">${l}${on?(so.asc?' ▲':' ▼'):''}</button></th>`; };
+  box.innerHTML=`<h2 style="margin:0">Classement · ${esc(col[1])} (${so.asc?'croissant':'décroissant'})</h2>
+    <div class="tscroll cmptab"><table class="list"><thead><tr><th class="r">#</th>${EP_COLS.map(th).join('')}</tr></thead><tbody>
     ${rows.map(o=>`<tr><td class="r num muted">${o.rang}</td><td><a href="/epargne" data-zone="${esc(o.z)}">${esc(zoneLabel(o.z))}</a>${ic(o)}</td>
       <td class="r num">${ep0(o.ind)} €</td><td class="r num">${ep0(o.tot)} €</td><td class="r num ${o.ep>=0?'up':'down'}"><strong>${ep0(o.ep)} €</strong></td>
       <td class="r num">${o.taux==null?'—':fmt(o.taux*100,0)+' %'}</td><td class="r num">${ep0(o.ep*12)} €</td></tr>`).join('')}
     </tbody></table></div>
-    <p class="small muted" style="margin:0">${rows.length} zone(s) sur ${all.length}. Montants en euros par mois. ≈ : niveau général des prix du pays (pas de détail par poste) ; ⚠ : estimation moins précise (voir la <a href="/epargne-methodologie">méthodologie</a>). Toucher une zone ouvre le simulateur.</p>`;
+    <p class="small muted" style="margin:0">${rows.length} zone(s) sur ${all.length}. Montants en euros par mois. Cliquez sur le nom d’une colonne pour trier (deuxième clic : ordre inverse). ≈ : niveau général des prix du pays (pas de détail par poste) ; ⚠ : estimation moins précise (voir la <a href="/epargne-methodologie">méthodologie</a>). Toucher une zone ouvre le simulateur.</p>`;
 }
 async function epMount(view){
   if(view==='epargne'){ epDraw(); return; }
   if(view!=='epargne-pays'||!EP) return;
-  epTable();
+  epTable(); epMap();
+}
+async function epMap(){
   try{ await cmpLoad(); } catch(e){ const m=$('#epMap'); if(m) m.innerHTML='<p class="muted" style="padding:20px;margin:0">Carte indisponible (connexion).</p>'; return; }
   const box=$('#epMap'); if(!box||st.vue!=='epargne-pays') return;
   const byPays={}; epRows().forEach(o=>(byPays[o.pays]??=[]).push(o));
-  const iso={}; Object.entries(byPays).forEach(([p,arr])=>{ const id=PAYS_ISO[p]; if(!id) return; const s=arr.map(o=>o.ep).sort((a,b)=>a-b); iso[id]={p, v:s[Math.floor((s.length-1)/2)], arr}; });
+  const tk=EP_TRI[st.epTri]?st.epTri:'ep', tf=EP_TRI[tk][1], fv=v=>epFmtTri(tk,v);
+  const iso={}; Object.entries(byPays).forEach(([p,arr])=>{ const id=PAYS_ISO[p]; if(!id) return; const s=arr.map(tf).filter(v=>v!=null).sort((a,b)=>a-b); if(!s.length) return; iso[id]={p, v:s[Math.floor((s.length-1)/2)], arr}; });
   const xs=Object.values(iso).map(o=>o.v).sort((a,b)=>a-b), q=p=>xs[Math.min(xs.length-1,Math.max(0,Math.round(p*(xs.length-1))))];
   const color=cmpColor(q(0.03),q(0.97));
   box.innerHTML=''; const W=box.clientWidth||900, Hh=Math.round(W*0.5);
@@ -2075,7 +2085,7 @@ async function epMount(view){
     .attr('fill',f=>iso[f.id]?color(iso[f.id].v):'var(--maprest)').attr('stroke','var(--mapline)').attr('stroke-width',0.4).attr('vector-effect','non-scaling-stroke')
     .on('mousemove click',(ev,f)=>{ const d=iso[f.id], [mx,my]=d3.pointer(ev,box);
       tip.style('display','block').style('left',Math.max(0,Math.min(mx+14,W-230))+'px').style('top',(my+12)+'px')
-        .html(d?`<strong>${esc(titleCase(d.p))}</strong><br>${d.arr.length>1?'Médiane : ':''}<strong>${ep0(d.v)} € par mois</strong>${d.arr.length>1?'<br>'+d.arr.slice(0,6).map(o=>`<span class="small">${esc(zoneLabel(o.z))} : ${ep0(o.ep)} €</span>`).join('<br>'):''}`:`<strong>${esc(f.properties.name)}</strong><br><span class="small">pas de zone d’indemnité</span>`); })
+        .html(d?`<strong>${esc(titleCase(d.p))}</strong><br>${d.arr.length>1?'Médiane : ':''}<strong>${fv(d.v)}</strong>${d.arr.length>1?'<br>'+d.arr.slice(0,6).map(o=>`<span class="small">${esc(zoneLabel(o.z))} : ${fv(tf(o))}</span>`).join('<br>'):''}`:`<strong>${esc(f.properties.name)}</strong><br><span class="small">pas de zone d’indemnité</span>`); })
     .on('mouseleave',()=>tip.style('display','none'));
   const zoom=d3.zoom().scaleExtent([1,12]).translateExtent([[0,0],[W,Hh]]).on('zoom',ev=>g.attr('transform',ev.transform)); svg.call(zoom);
   const zb=d3.select(box).append('div').attr('class','mapzoom');
@@ -2083,9 +2093,13 @@ async function epMount(view){
   zb.append('button').attr('type','button').text('−').attr('aria-label','Dézoomer').on('click',()=>svg.transition().call(zoom.scaleBy,1/1.6));
   zb.append('button').attr('type','button').text('⟲').attr('aria-label','Toute la planète').on('click',()=>svg.transition().call(zoom.transform,d3.zoomIdentity));
   const l0=q(0.03), l1=q(0.97), stops=[0,.25,.5,.75,1].map(t=>color(l0+(l1-l0)*t));
-  $('#epLegend').innerHTML=`<span class="small muted">${ep0(l0)} €</span><span class="ramp" style="background:linear-gradient(90deg,${stops.join(',')})"></span><span class="small muted">${ep0(l1)} €</span><span class="small muted">· plusieurs villes : valeur médiane du pays</span>`;
+  $('#epLegend').innerHTML=`<span class="small muted">${fv(l0)}</span><span class="ramp" style="background:linear-gradient(90deg,${stops.join(',')})"></span><span class="small muted">${fv(l1)}</span><span class="small muted">· plusieurs villes : valeur médiane du pays</span>`;
 }
-document.addEventListener('change',e=>{ if(e.target.id==='epTri'){ st.epTri=e.target.value; epTable(); } });
+document.addEventListener('change',e=>{ if(e.target.id==='epTri'){ st.epTri=e.target.value; st.epSort={k:st.epTri, asc:false};
+  const t=$('#epMapTitle'); if(t) t.textContent=EP_TRI[st.epTri][0]+' · '+st.mode.toUpperCase(); epTable(); epMap(); } });
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-epsort]'); if(!b) return; const k=b.dataset.epsort, cur=st.epSort;
+  st.epSort={k, asc:cur&&cur.k===k?!cur.asc:k==='zone'}; epTable();
+  const m=k==='an'?'ep':k; if(EP_TRI[m]&&m!==st.epTri){ st.epTri=m; const s=$('#epTri'); if(s) s.value=m; const t=$('#epMapTitle'); if(t) t.textContent=EP_TRI[m][0]+' · '+st.mode.toUpperCase(); epMap(); } });
 document.addEventListener('input',e=>{ if(e.target.id==='epQ'){ st.epQ=e.target.value; epTable(); } });
 
 /* ---------- Méthodologie ---------- */
@@ -2106,7 +2120,7 @@ V['epargne-methodo']=()=>{
     <li><strong>Relevé précédent (2017)</strong>, absents du relevé 2021 : ${esc(old)}.</li>
     <li><strong>Niveau général des prix</strong> (Banque mondiale, parité de pouvoir d’achat de la consommation des ménages, dernière année publiée), réparti entre les postes comme en France, signalé par ≈ : ${esc(list('general'))}.</li>
     <li><strong>Pays voisin</strong>, faute de donnée de prix récente et fiable : estimation du pays voisin, ajustée de l’écart entre les indemnités officielles, signalée par ⚠ : ${esc(list('repli'))}.</li>
-    <li>Monaco, Andorre et le Saint-Siège : prix de la France, de l’Espagne et de l’Italie ; Jérusalem : prix d’Israël.</li></ul></div>
+    <li>Monaco, Andorre et le Saint-Siège : prix de la France, de l’Espagne et de l’Italie ; Jérusalem : prix et inflation d’Israël.</li></ul></div>
   <div class="panel"><h2>Limites</h2><ul>
     <li>Les relevés de prix couvrent tout le pays, y compris les zones rurales et les logements sociaux : dans les grandes villes, le loyer du marché est souvent plus élevé que l’estimation (Singapour, Hong Kong, grandes capitales…).</li>
     <li>Les habitudes de consommation sur place peuvent différer de celles d’un jeune en France.</li>
