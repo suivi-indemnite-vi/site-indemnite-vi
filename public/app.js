@@ -297,6 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.14.4', d:'', items:['Résultats : le graphique « Évolution dans le temps » peut aussi s’afficher mois par mois (36 derniers mois), en plus de l’affichage par année']},
   {v:'1.14.3', d:'', items:['Questionnaire Témoignages : seules les zones d’indemnité en vigueur sont proposées ; la date de fin du VI est obligatoire (fin prévue si le VI est en cours)', 'Quartiers : les 7 plus choisis sont proposés, les autres s’ouvrent avec « Voir plus », rangés par ordre alphabétique dans un cadre à faire défiler, et la liste se filtre pendant la saisie', 'Résultats : l’estimation affichée à côté du budget est présentée comme une estimation à partir de sources de données publiques', 'Résultats : nouveau graphique « Évolution dans le temps » (satisfaction, indemnité adaptée, part qui épargne, loyer médian…), année par année, pour le monde, un pays ou une zone', 'Page Par pays : bloc « Quartiers les plus cités » avec choix de la zone d’indemnité et classement des quartiers', 'Affichage : retours à la ligne revus (libellés équilibrés sur deux lignes, repère « monde » placé sous le libellé, plus de mot isolé en fin de paragraphe)', 'Espace admin Témoignages : présentation simplifiée en trois onglets (témoignages à relire, tableau des réponses avec détail, quartiers à retirer en un clic)']},
   {v:'1.14.2', d:'', items:['Questionnaire Témoignages : la case « VI en cours » est alignée à côté de son texte, sous la date de fin']},
   {v:'1.14.1', d:'', items:['Accueil et feuille de route : le module à venir sur l’assurance santé s’appelle désormais « Assurance santé en VI »']},
@@ -2191,6 +2192,7 @@ const TEM_Q=[
 const temMoisCourant=()=>new Date().toISOString().slice(0,7);
 // Zones proposées : seulement celles qui ont une indemnité aujourd'hui (les zones retirées des arrêtés sont écartées)
 const temZonesActives=zones=>Object.fromEntries(Object.entries(zones).filter(([,Z])=>[Z.vie,Z.via].some(a=>Array.isArray(a)&&a.slice(-2).some(v=>v!=null))));
+const TEM_EVOL_MOIS=36;   // évolution mois par mois : les 36 derniers mois
 const temMoisN=m=>{ const [y,mm]=m.split('-').map(Number); return y*12+mm-1; };
 const temCleQuartier=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 // Contrôle d'une réponse. ctx = {zones:{ZONE:{p:pays,d:monnaie}}, mois:'AAAA-MM' (mois en cours), fx:monnaie=>unités pour 1 € (ou null)}
@@ -2246,11 +2248,15 @@ function temAgreger(rows){
   // Croisement : situation selon le type de logement (seulement les types comptant assez de réponses)
   TEM_Q.find(Q=>Q.k==='logt').o.forEach(([c])=>{ const g=rows.filter(x=>x.r.logt===c); if(g.length<TEM_SEUIL) return; const l=g.map(x=>x.m.log).filter(x=>x!=null);
     a.parLogt[c]={n:g.length, epargne:Math.round(g.filter(x=>x.r.finmois==='conf'||x.r.finmois==='peu').length/g.length*100), adapt:Math.round(g.reduce((s,x)=>s+x.r.adapt,0)/g.length*10)/10, loyer:l.length>=TEM_SEUIL?temMed(l):null}; });
-  // Évolution : une réponse compte pour chaque année civile couverte par le VI ; seules les années comptant assez de réponses sont gardées
-  a.parAn={}; const ans={};
-  rows.forEach(x=>{ const f=x.fin&&x.fin<auj?x.fin:auj; for(let y=+x.debut.slice(0,4); y<=+f.slice(0,4); y++) (ans[y]??=[]).push(x); });
-  Object.entries(ans).forEach(([y,g])=>{ if(g.length<TEM_SEUIL) return; const l=g.map(x=>x.m.log).filter(x=>x!=null), moy=k=>Math.round(g.reduce((s,x)=>s+x.r[k],0)/g.length*100)/100, part=(k,c)=>Math.round(g.filter(x=>c.includes(x.r[k])).length/g.length*100);
-    a.parAn[y]={n:g.length, global:moy('global'), adapt:moy('adapt'), vie:moy('vie'), secu:moy('secu'), ep:part('finmois',['conf','peu']), reco:part('reco',['oui','plutot']), loyer:l.length>=TEM_SEUIL?temMed(l):null}; });
+  // Évolution : une réponse compte pour chaque année (et chaque mois) couverts par le VI ; seules les périodes comptant assez de réponses sont gardées
+  const ans={}, mois={}, nAuj=temMoisN(auj), stat=g=>{ const l=g.map(x=>x.m.log).filter(x=>x!=null), moy=k=>Math.round(g.reduce((s,x)=>s+x.r[k],0)/g.length*100)/100, part=(k,c)=>Math.round(g.filter(x=>c.includes(x.r[k])).length/g.length*100);
+    return {n:g.length, global:moy('global'), adapt:moy('adapt'), vie:moy('vie'), secu:moy('secu'), ep:part('finmois',['conf','peu']), reco:part('reco',['oui','plutot']), loyer:l.length>=TEM_SEUIL?temMed(l):null}; };
+  rows.forEach(x=>{ const d=temMoisN(x.debut), f=Math.min(nAuj, x.fin?temMoisN(x.fin):nAuj);
+    for(let y=Math.floor(d/12); y<=Math.floor(f/12); y++) (ans[y]??=[]).push(x);
+    for(let m=Math.max(d,nAuj-TEM_EVOL_MOIS+1); m<=f; m++) (mois[m]??=[]).push(x); });
+  a.parAn={}; a.parMois={};
+  Object.entries(ans).forEach(([y,g])=>{ if(g.length>=TEM_SEUIL) a.parAn[y]=stat(g); });
+  Object.entries(mois).forEach(([m,g])=>{ if(g.length>=TEM_SEUIL) a.parMois[Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0')]=stat(g); });
   return a;
 }
 // Tout ce que le site public reçoit : uniquement des totaux par groupe, les quartiers cités plusieurs fois et les témoignages publiés
@@ -2303,21 +2309,26 @@ function temKpis(a,n,plus=''){ const k=(v,l)=>`<div class="tkpi"><b class="num">
 // Estimations du module Épargne pour une zone ou un pays (moyenne de ses zones), en euros
 function temEst(pays,zone){ if(!EP||!H) return null; const l=Object.values(epEstimates()).filter(x=>zone?x.z===zone:x.pays===pays); if(!l.length) return null;
   const e={}; EP_CATS.forEach(([c])=>e[c]=epMoy(l.map(x=>x.e[c]))); return {e, ind:epMoy(l.map(x=>x.ind).filter(x=>x!=null)), n:l.length}; }
-// Évolution d'une donnée année par année (année = chaque année civile couverte par le VI)
+// Évolution d'une donnée dans le temps, par année ou par mois (une réponse compte pour chaque période couverte par le VI)
 function temEvol(a){
-  const ys=Object.keys(a.parAn||{}).sort(), k=TEM_MES[st.temEv]?st.temEv:'global', M=TEM_MES[k], pts=ys.map(y=>({y, v:a.parAn[y][k], n:a.parAn[y].n})).filter(p=>p.v!=null);
-  const sel=`<div class="toolbar"><div class="field"><label for="temEv">Donnée suivie</label><select id="temEv">${Object.entries(TEM_MES).map(([c,[l]])=>`<option value="${c}" ${c===k?'selected':''}>${l}</option>`).join('')}</select></div></div>`;
-  if(pts.length<2) return `<div class="panel"><h2>Évolution dans le temps</h2>${ys.length>1?sel:''}<p class="muted" style="margin:0">Il faut au moins deux années comptant ${TEM_SEUIL} réponses pour tracer une évolution${pts.length?` (une seule pour l’instant : ${pts[0].y})`:''}.</p></div>`;
+  const parMois=st.temEvG==='mois', src=(parMois?a.parMois:a.parAn)||{}, ks=Object.keys(src).sort(), k=TEM_MES[st.temEv]?st.temEv:'global', M=TEM_MES[k];
+  const nom=c=>parMois?`${MONTHS_FR[+c.slice(5)-1]} ${c.slice(2,4)}`:c, long=c=>parMois?`${MONTHS_FR[+c.slice(5)-1]} ${c.slice(0,4)}`:c;
+  const pts=ks.map(c=>({c, v:src[c][k], n:src[c].n})).filter(p=>p.v!=null);
+  const sel=`<div class="toolbar"><div class="field"><label for="temEv">Donnée suivie</label><select id="temEv">${Object.entries(TEM_MES).map(([c,[l]])=>`<option value="${c}" ${c===k?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="field"><label>Pas de temps</label><div class="seg" role="group" aria-label="Pas de temps">${[['an','Par année'],['mois','Par mois']].map(([c,l])=>`<button type="button" data-temevg="${c}" aria-pressed="${(c==='mois')===parMois}">${l}</button>`).join('')}</div></div></div>`;
+  if(pts.length<2) return `<div class="panel"><h2>Évolution dans le temps</h2>${sel}<p class="muted" style="margin:0">Il faut au moins deux ${parMois?'mois':'années'} comptant ${TEM_SEUIL} réponses pour tracer une évolution${pts.length?` (${parMois?'un seul':'une seule'} pour l’instant : ${long(pts[0].c)})`:''}.</p></div>`;
   const w=isMob()?360:720, h=isMob()?230:220, L=34, R=34, T=30, B=40, vs=pts.map(p=>p.v), mn=Math.min(...vs), mx=Math.max(...vs), pad=(mx-mn)*0.25||Math.abs(mx)*0.1||1, lo=mn-pad, hi=mx+pad;
   const x=i=>L+i*(w-L-R)/(pts.length-1), y=v=>T+(h-T-B)*(hi-v)/(hi-lo), d1=pts[0], d2=pts[pts.length-1], diff=d2.v-d1.v, court=v=>M[2](v).replace(' / 5','');
+  const dense=pts.length>(isMob()?6:12), pas=Math.ceil(pts.length/(isMob()?4:9)), iMin=vs.indexOf(mn), iMax=vs.indexOf(mx);
+  const val=i=>!dense||i===0||i===pts.length-1||i===iMin||i===iMax, axe=i=>!dense||(i%pas===0&&pts.length-1-i>=pas/2)||i===pts.length-1;
   return `<div class="panel"><h2>Évolution dans le temps</h2>${sel}
-    <svg class="spark" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(M[0])} par année : ${pts.map(p=>p.y+' '+M[2](p.v)).join(', ')}">
+    <svg class="spark" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(M[0])} ${parMois?'par mois':'par année'} : ${pts.map(p=>long(p.c)+' '+M[2](p.v)).join(', ')}">
       <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p,i)=>x(i).toFixed(1)+','+y(p.v).toFixed(1)).join(' ')}"/>
-      ${pts.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4.5" fill="var(--accent)"><title>${p.y} : ${M[2](p.v)} (${p.n} réponses)</title></circle>
-        <text x="${x(i).toFixed(1)}" y="${(y(p.v)-10).toFixed(1)}" text-anchor="middle" style="font-weight:700;fill:var(--fg)">${court(p.v)}</text>
-        <text x="${x(i).toFixed(1)}" y="${h-20}" text-anchor="middle">${p.y}</text><text x="${x(i).toFixed(1)}" y="${h-6}" text-anchor="middle" opacity=".75">${p.n} rép.</text>`).join('')}</svg>
-    <p style="margin:0">${esc(M[0])} : <strong class="num">${M[2](d1.v)}</strong> en ${d1.y}, <strong class="num">${M[2](d2.v)}</strong> en ${d2.y}${Math.abs(diff)<1e-9?' (stable)':` (${diff>0?'en hausse':'en baisse'})`}.</p>
-    <p class="small muted" style="margin:0">Une réponse compte pour chaque année couverte par le VI. Seules les années comptant au moins ${TEM_SEUIL} réponses sont tracées.</p></div>`;
+      ${pts.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${dense?3:4.5}" fill="var(--accent)"><title>${long(p.c)} : ${M[2](p.v)} (${p.n} réponses)</title></circle>
+        ${val(i)?`<text x="${x(i).toFixed(1)}" y="${(y(p.v)-10).toFixed(1)}" text-anchor="middle" style="font-weight:700;fill:var(--fg)">${court(p.v)}</text>`:''}
+        ${axe(i)?`<text x="${x(i).toFixed(1)}" y="${h-20}" text-anchor="middle">${nom(p.c)}</text>${dense?'':`<text x="${x(i).toFixed(1)}" y="${h-6}" text-anchor="middle" opacity=".75">${p.n} rép.</text>`}`:''}`).join('')}</svg>
+    <p style="margin:0">${esc(M[0])} : <strong class="num">${M[2](d1.v)}</strong> en ${long(d1.c)}, <strong class="num">${M[2](d2.v)}</strong> en ${long(d2.c)}${Math.abs(diff)<1e-9?' (stable)':` (${diff>0?'en hausse':'en baisse'})`}.</p>
+    <p class="small muted" style="margin:0">Une réponse compte pour chaque ${parMois?'mois':'année'} couvert${parMois?'':'e'} par le VI. ${parMois?`Les ${TEM_EVOL_MOIS} derniers mois ; seuls`:'Seules'} les ${parMois?'mois':'années'} comptant au moins ${TEM_SEUIL} réponses sont tracé${parMois?'s':'es'}.${dense?' Survolez un point pour sa valeur.':''}</p></div>`;
 }
 function temPanels(a,o={}){
   const R=o.ref, est=o.est, P=(t,h)=>`<div class="panel"><h2>${t}</h2>${h}</div>`, sub=t=>`<h3 class="tsub">${t}</h3>`;
@@ -2557,6 +2568,7 @@ document.addEventListener('click',e=>{ const t=e.target;
       .catch(()=>toast('Action impossible : pas de réponse du serveur.')); return; }
   const tt=t.closest('[data-temtab]'); if(tt){ st.temTab=tt.dataset.temtab; st.temOpen=null; render(); return; }
   const to=t.closest('[data-temopen]'); if(to){ const id=+to.dataset.temopen; st.temOpen=st.temOpen===id?null:id; render(); return; }
+  const eg=t.closest('[data-temevg]'); if(eg){ st.temEvG=eg.dataset.temevg; const y=window.scrollY; render(); window.scrollTo(0,y); return; }
   const qt=t.closest('#temQTout'); if(qt){ st.temQTout=st.temQTout===qt.dataset.z?null:qt.dataset.z; render(); return; }
   if(t.closest('#temAdmPlus')){ st.temAn=(st.temAn||25)+50; render(); return; }
   if(t.closest('#temAdmReload')){ temStore.adminCharger(true); render(); return; }

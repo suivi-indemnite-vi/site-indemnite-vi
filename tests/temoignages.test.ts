@@ -73,6 +73,7 @@ describe('témoignages : statistiques publiques', () => {
     expect(z.m.ali).toBeUndefined();   // montant renseigné par moins de 5 personnes : pas de médiane
     expect(s.quartiers['CANADA (AUTRES VILLES)'].map((q: any) => q[0])).toEqual(['Mile End', 'Plateau']);   // « Seul » : une seule réponse, jamais proposé
     expect(z.parAn['2026'].n).toBe(7); expect(z.parAn['2026'].global).toBe(4); expect(Object.keys(z.parAn)).toEqual(['2026']);
+    expect(Object.keys(z.parMois)[0]).toBe('2026-01'); expect(z.parMois['2026-06'].n).toBe(7); expect(z.parMois['2025-12']).toBeUndefined();
     expect(s.textes).toHaveLength(1); expect(s.textes[0].texte).toMatch(/publié/); expect(s.textes[0]).not.toHaveProperty('id');
     expect(JSON.stringify(s)).not.toContain('en attente de relecture');
   });

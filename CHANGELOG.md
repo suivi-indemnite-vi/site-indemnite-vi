@@ -2,6 +2,9 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.14.4
+- Résultats : le graphique « Évolution dans le temps » peut aussi s’afficher mois par mois (36 derniers mois), en plus de l’affichage par année
+
 ### Version 1.14.3
 - Questionnaire Témoignages : seules les zones d’indemnité en vigueur sont proposées ; la date de fin du VI est obligatoire (fin prévue si le VI est en cours)
 - Quartiers : les 7 plus choisis sont proposés, les autres s’ouvrent avec « Voir plus », rangés par ordre alphabétique dans un cadre à faire défiler, et la liste se filtre pendant la saisie

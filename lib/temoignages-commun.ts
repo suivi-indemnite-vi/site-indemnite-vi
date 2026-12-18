@@ -32,6 +32,7 @@ const TEM_Q=[
 const temMoisCourant=()=>new Date().toISOString().slice(0,7);
 // Zones proposées : seulement celles qui ont une indemnité aujourd'hui (les zones retirées des arrêtés sont écartées)
 const temZonesActives=zones=>Object.fromEntries(Object.entries(zones).filter(([,Z])=>[Z.vie,Z.via].some(a=>Array.isArray(a)&&a.slice(-2).some(v=>v!=null))));
+const TEM_EVOL_MOIS=36;   // évolution mois par mois : les 36 derniers mois
 const temMoisN=m=>{ const [y,mm]=m.split('-').map(Number); return y*12+mm-1; };
 const temCleQuartier=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 // Contrôle d'une réponse. ctx = {zones:{ZONE:{p:pays,d:monnaie}}, mois:'AAAA-MM' (mois en cours), fx:monnaie=>unités pour 1 € (ou null)}
@@ -87,11 +88,15 @@ function temAgreger(rows){
   // Croisement : situation selon le type de logement (seulement les types comptant assez de réponses)
   TEM_Q.find(Q=>Q.k==='logt').o.forEach(([c])=>{ const g=rows.filter(x=>x.r.logt===c); if(g.length<TEM_SEUIL) return; const l=g.map(x=>x.m.log).filter(x=>x!=null);
     a.parLogt[c]={n:g.length, epargne:Math.round(g.filter(x=>x.r.finmois==='conf'||x.r.finmois==='peu').length/g.length*100), adapt:Math.round(g.reduce((s,x)=>s+x.r.adapt,0)/g.length*10)/10, loyer:l.length>=TEM_SEUIL?temMed(l):null}; });
-  // Évolution : une réponse compte pour chaque année civile couverte par le VI ; seules les années comptant assez de réponses sont gardées
-  a.parAn={}; const ans={};
-  rows.forEach(x=>{ const f=x.fin&&x.fin<auj?x.fin:auj; for(let y=+x.debut.slice(0,4); y<=+f.slice(0,4); y++) (ans[y]??=[]).push(x); });
-  Object.entries(ans).forEach(([y,g])=>{ if(g.length<TEM_SEUIL) return; const l=g.map(x=>x.m.log).filter(x=>x!=null), moy=k=>Math.round(g.reduce((s,x)=>s+x.r[k],0)/g.length*100)/100, part=(k,c)=>Math.round(g.filter(x=>c.includes(x.r[k])).length/g.length*100);
-    a.parAn[y]={n:g.length, global:moy('global'), adapt:moy('adapt'), vie:moy('vie'), secu:moy('secu'), ep:part('finmois',['conf','peu']), reco:part('reco',['oui','plutot']), loyer:l.length>=TEM_SEUIL?temMed(l):null}; });
+  // Évolution : une réponse compte pour chaque année (et chaque mois) couverts par le VI ; seules les périodes comptant assez de réponses sont gardées
+  const ans={}, mois={}, nAuj=temMoisN(auj), stat=g=>{ const l=g.map(x=>x.m.log).filter(x=>x!=null), moy=k=>Math.round(g.reduce((s,x)=>s+x.r[k],0)/g.length*100)/100, part=(k,c)=>Math.round(g.filter(x=>c.includes(x.r[k])).length/g.length*100);
+    return {n:g.length, global:moy('global'), adapt:moy('adapt'), vie:moy('vie'), secu:moy('secu'), ep:part('finmois',['conf','peu']), reco:part('reco',['oui','plutot']), loyer:l.length>=TEM_SEUIL?temMed(l):null}; };
+  rows.forEach(x=>{ const d=temMoisN(x.debut), f=Math.min(nAuj, x.fin?temMoisN(x.fin):nAuj);
+    for(let y=Math.floor(d/12); y<=Math.floor(f/12); y++) (ans[y]??=[]).push(x);
+    for(let m=Math.max(d,nAuj-TEM_EVOL_MOIS+1); m<=f; m++) (mois[m]??=[]).push(x); });
+  a.parAn={}; a.parMois={};
+  Object.entries(ans).forEach(([y,g])=>{ if(g.length>=TEM_SEUIL) a.parAn[y]=stat(g); });
+  Object.entries(mois).forEach(([m,g])=>{ if(g.length>=TEM_SEUIL) a.parMois[Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0')]=stat(g); });
   return a;
 }
 // Tout ce que le site public reçoit : uniquement des totaux par groupe, les quartiers cités plusieurs fois et les témoignages publiés
