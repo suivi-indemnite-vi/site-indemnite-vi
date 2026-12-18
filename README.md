@@ -336,7 +336,7 @@ Deux branches seulement :
 ### Version 1.13.0
 - Nouveau module « Épargne en VI » : simulateur de l’épargne possible chaque mois et sur toute la durée du VI (6 à 24 mois), selon la zone, l’indemnité VIE ou VIA et vos dépenses ; rien de ce que vous saisissez n’est envoyé ni enregistré
 - Dépenses pré-remplies pour chaque zone : estimation pour un même volontaire « type » (personne seule, locataire), à partir des dépenses des moins de 25 ans en France (INSEE) et des niveaux de prix de chaque pays (Banque mondiale), mise à jour avec l’inflation et le taux de change de la zone ; à adapter à votre situation
-- Effet du taux de change sur l’épargne : taux actuel, plus haut et plus bas des 24 derniers mois, et graphique mois par mois
+- Épargne réelle sur une période passée : choisissez le début et la fin de votre VI ; chaque mois, indemnité versée, taux de change réel et prix du mois, avec graphiques
 - Comparaison de l’épargne entre pays : carte et classement de toutes les zones pour une situation similaire
 - Nouvelle page « Méthodologie de l’épargne » : calcul, sources et limites des estimations
 

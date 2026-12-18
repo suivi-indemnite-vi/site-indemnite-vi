@@ -296,7 +296,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
-  {v:'1.13.0', d:'', items:['Nouveau module « Épargne en VI » : simulateur de l’épargne possible chaque mois et sur toute la durée du VI (6 à 24 mois), selon la zone, l’indemnité VIE ou VIA et vos dépenses ; rien de ce que vous saisissez n’est envoyé ni enregistré', 'Dépenses pré-remplies pour chaque zone : estimation pour un même volontaire « type » (personne seule, locataire), à partir des dépenses des moins de 25 ans en France (INSEE) et des niveaux de prix de chaque pays (Banque mondiale), mise à jour avec l’inflation et le taux de change de la zone ; à adapter à votre situation', 'Effet du taux de change sur l’épargne : taux actuel, plus haut et plus bas des 24 derniers mois, et graphique mois par mois', 'Comparaison de l’épargne entre pays : carte et classement de toutes les zones pour une situation similaire', 'Nouvelle page « Méthodologie de l’épargne » : calcul, sources et limites des estimations']},
+  {v:'1.13.0', d:'', items:['Nouveau module « Épargne en VI » : simulateur de l’épargne possible chaque mois et sur toute la durée du VI (6 à 24 mois), selon la zone, l’indemnité VIE ou VIA et vos dépenses ; rien de ce que vous saisissez n’est envoyé ni enregistré', 'Dépenses pré-remplies pour chaque zone : estimation pour un même volontaire « type » (personne seule, locataire), à partir des dépenses des moins de 25 ans en France (INSEE) et des niveaux de prix de chaque pays (Banque mondiale), mise à jour avec l’inflation et le taux de change de la zone ; à adapter à votre situation', 'Épargne réelle sur une période passée : choisissez le début et la fin de votre VI ; chaque mois, indemnité versée, taux de change réel et prix du mois, avec graphiques', 'Comparaison de l’épargne entre pays : carte et classement de toutes les zones pour une situation similaire', 'Nouvelle page « Méthodologie de l’épargne » : calcul, sources et limites des estimations']},
   {v:'1.12.2', d:'', items:['Journal des requêtes : date et heure (Montréal) de chaque problème dans l’encadré rouge, du plus récent au plus ancien', 'Espace admin : bloc « Prochaines requêtes » replié par défaut (une ligne de résumé, clic pour le détail)', 'Coût de la vie : quand le FMI change l’année de base d’un indice sans mois commun avec l’ancienne (Libye : base 2008 puis base 2024), les nouveaux mois sont désormais raccordés automatiquement au lieu d’être refusés']},
   {v:'1.12.1', d:'', items:['Espace admin : chaque échec du journal des requêtes peut être marqué « vu » (un par un ou tous à la fois) pour retirer l’encadré rouge ; la requête reste dans le journal avec son détail', 'Espace admin : filtre par dates (du… au…) dans l’historique des modifications', 'Espace admin : nouveau bloc « Prochaines requêtes » : dernière et prochaine requête de chaque source (date et heure de Montréal), avec la date de reprise quand une source est en pause', 'Collecte : chaque source n’est plus interrogée que lorsqu’une nouvelle valeur peut paraître (taux de change chaque jour ; indices du coût de la vie chaque jour à partir du 10 du mois jusqu’à réception, le lundi pour une source sans nouveauté depuis 45 jours ; Journal officiel chaque jour autour de la fin de trimestre, sinon le lundi ; part fixe le lundi) ; un import lancé à la main interroge toujours la source', 'Journal des requêtes : quand un texte de Légifrance n’est pas reçu, le calcul de la part fixe l’indique clairement au lieu d’évoquer un changement de format']},
   {v:'1.12.0', d:'', items:['Coût de la vie pour presque toutes les zones d’indemnité : indice de la ville quand il est publié (États-Unis, Brésil, Australie, Japon, Inde, Italie, Suisse, Allemagne, Russie, Maroc, Cameroun, Pologne, Nigeria, Abou Dhabi), sinon indice du pays entier (FMI) ; pouvoir d’achat, inflation, historique, comparaison et PDF disponibles partout', 'Avertissement ⚠ sous le choix de la zone quand l’indice utilisé ne correspond pas exactement à la zone (indice du pays ou de la région, série en retard ou interrompue, historique court)', 'Nouvelle page « Indice utilisé pour chaque zone », avec recherche', 'Comparaison entre pays : le graphique « Évolution dans le temps » a son propre choix de donnée (indemnité en euros, taux de change, coût de la vie ou pouvoir d’achat)', 'Canada : les indices d’Ottawa, Toronto et Vancouver sont de nouveau mis à jour chaque mois (seul Montréal l’était) ; Vancouver utilisait par erreur l’indice du Canada entier']},
@@ -1982,7 +1982,7 @@ V.epargne=()=>{
     <div class="panel" id="epRes"></div>
   </div>
   <div class="panel" id="epDuree"></div>
-  ${loc?'<div class="panel" id="epChange"></div>':''}
+  <div class="panel" id="epPasse"></div>
   </section>`;
 };
 function epDraw(){
@@ -1999,23 +1999,32 @@ function epDraw(){
     <div class="big ${pos?'up':'down'}">${ep0(c.ep*n)} €</div>${loc?`<div class="muted">soit ${ep0(c.ep*n*c.u)} ${esc(c.dv)} au taux actuel</div>`:''}
     ${epBars(Array.from({length:n},(_,i)=>({l:String(i+1), t:`Fin du mois ${i+1}`, v:c.ep*(i+1)})),'Épargne cumulée mois après mois, en euros')}
     <p class="small muted" style="margin:0">Épargne cumulée en euros à la fin de chaque mois. Hypothèse : mêmes indemnité et dépenses chaque mois ; en réalité l’indemnité change chaque trimestre (arrêtés du Journal officiel) et les prix évoluent.</p>`;
-  const C=$('#epChange'); if(!C) return;
-  const a=H.fx[c.dv]||[], pts=cmpMonths().slice(-24).map(m=>{ const x=a[H.months.indexOf(m)]; return {m, fx:x, v:x?c.ind-c.dl/x:null}; }).filter(p=>p.fx);
-  if(pts.length<2){ C.innerHTML='<h2>Effet du taux de change</h2><p class="muted" style="margin:0">Historique du taux de change indisponible pour cette monnaie.</p>'; return; }
-  const hi=pts.reduce((p,q)=>q.fx>p.fx?q:p), lo=pts.reduce((p,q)=>q.fx<p.fx?q:p);
-  const row=(l,fx,cur)=>`<tr${cur?' class="cur"':''}><td>${l}</td><td class="r num">${fmt(fx,fx>=100?2:4)} ${esc(c.dv)}</td><td class="r num">${ep0(c.ind-c.dl/fx)} €</td><td class="r num">${ep0((c.ind-c.dl/fx)*n)} €</td></tr>`;
-  C.innerHTML=`<h2>Effet du taux de change</h2>
-    <p class="small muted" style="margin:0">L’indemnité est versée en euros et vous dépensez en ${esc(c.dv)} : quand l’euro baisse, vos dépenses coûtent plus d’euros et votre épargne diminue ; quand il monte, elle augmente.</p>
-    <div class="tscroll"><table class="list"><thead><tr><th>Taux de change</th><th class="r">1 € =</th><th class="r">Épargne par mois</th><th class="r">Sur ${n} mois</th></tr></thead><tbody>
-      ${row('Actuel ('+mlabel(c.E.fxM)+')',c.u,true)}${row('Euro au plus haut sur 2 ans ('+mlabel(hi.m)+')',hi.fx)}${row('Euro au plus bas sur 2 ans ('+mlabel(lo.m)+')',lo.fx)}${row('Si l’euro baisse de 10 %',c.u*0.9)}${row('Si l’euro monte de 10 %',c.u*1.1)}
-    </tbody></table></div>
-    <h3 style="margin:6px 0 0;font-size:1rem">Votre épargne mensuelle avec le taux réel de chacun des 24 derniers mois</h3>
-    ${spark(pts.map(p=>({m:p.m,v:p.v})),{label:'Épargne mensuelle selon le taux de change de chaque mois',suffix:' €'})}
-    <p class="small muted" style="margin:0">Mêmes indemnité et dépenses en ${esc(c.dv)} chaque mois : seul le taux de change (moyenne du mois) varie.</p>`;
+  // Épargne réelle sur une période passée : indemnité versée, taux de change et prix de chaque mois
+  const P=$('#epPasse'); if(!P) return;
+  const Z=cmpData().zones.find(x=>x.z===st.zone), cf=cpiOfMonth(st.zone);
+  const ms=Z?cmpMonths().filter(m=>{ const r=Z.by[m]; return r&&r.total!=null&&(c.dv==='EUR'||(r.dev===c.dv&&r.fx!=null)); }):[];
+  if(ms.length<2){ P.innerHTML='<h2>Épargne réelle sur une période passée</h2><p class="muted" style="margin:0">Pas assez de données (indemnité ou taux de change) pour cette zone.</p>'; return; }
+  let pa=ms.includes(st.ep.pA)?st.ep.pA:null, pb=ms.includes(st.ep.pB)?st.ep.pB:null;
+  if(!pb) pb=ms.at(-1); if(!pa) pa=ms[Math.max(0,ms.indexOf(pb)-11)]; if(pa>pb) [pa,pb]=[pb,pa];
+  let cn=null; for(let i=ms.length-1;i>=0;i--){ const x=cf(ms[i]); if(x!=null){ cn=x; break; } }
+  let sansPrix=0, cum=0;
+  const pts=ms.filter(m=>m>=pa&&m<=pb).map(m=>{ const r=Z.by[m], fx=c.dv==='EUR'?1:r.fx, ci=cf(m), k=ci!=null&&cn?ci/cn:(sansPrix++,1);
+    const dep=c.dl*k/fx; return {m, v:r.total-dep}; });
+  const totP=pts.reduce((x,p)=>x+p.v,0), vs=pts.map(p=>p.v);
+  const opt=v=>[...ms].reverse().map(m=>`<option value="${m}" ${m===v?'selected':''}>${mlabel(m)}${m===CURRENT_MONTH?' · en cours':''}</option>`).join('');
+  P.innerHTML=`<h2>Épargne réelle sur une période passée</h2>
+    <p class="small muted" style="margin:0">Indiquez les dates de votre VI : pour chaque mois, le calcul reprend l’indemnité réellement versée (${st.mode.toUpperCase()})${c.dv==='EUR'?'':`, le taux de change réel du mois (1 € en ${esc(c.dv)})`} et vos dépenses ci-dessus ramenées aux prix de ce mois-là (inflation de la zone).</p>
+    <div class="toolbar"><div class="field"><label for="epPA">Début du VI</label><select id="epPA">${opt(pa)}</select></div><div class="field"><label for="epPB">Fin du VI</label><select id="epPB">${opt(pb)}</select></div></div>
+    <div class="big ${totP>=0?'up':'down'}">${ep0(totP)} €</div>
+    <div class="muted">épargnés sur ${pts.length} mois, soit ${ep0(totP/pts.length)} € par mois en moyenne${pts.length>1?` (de ${ep0(Math.min(...vs))} € à ${ep0(Math.max(...vs))} € selon le mois)`:''}</div>
+    ${pts.length>1?`<h3 style="margin:6px 0 0;font-size:1rem">Épargne de chaque mois</h3>${spark(pts.map(p=>({m:p.m,v:p.v})),{label:'Épargne de chaque mois sur la période',suffix:' €'})}`:''}
+    <h3 style="margin:6px 0 0;font-size:1rem">Épargne cumulée</h3>
+    ${epBars(pts.map(p=>({l:MONTHS_FR[+p.m.slice(5)-1]+' '+p.m.slice(2,4), t:mlabel(p.m), v:(cum+=p.v)})),'Épargne cumulée sur la période, en euros')}
+    <p class="small muted" style="margin:0">Mêmes dépenses chaque mois, au niveau des prix du mois.${sansPrix?` Indice des prix indisponible pour ${sansPrix} mois : dépenses laissées aux prix actuels.`:''}${pts.some(p=>p.m===CURRENT_MONTH)?' Mois en cours : taux de change provisoire.':''}</p>`;
 }
 document.addEventListener('input',e=>{ const t=e.target; if(!t.closest?.('#epForm')||!st.ep) return;
   if(t.id==='epInd') st.ep.ind=t.value; else if(t.id.startsWith('ep_')) st.ep.dep[t.id.slice(3)]=t.value; else return; epDraw(); });
-document.addEventListener('change',e=>{ if(e.target.id==='epDur'&&st.ep){ st.ep.dur=+e.target.value; epDraw(); } });
+document.addEventListener('change',e=>{ const t=e.target; if(!st.ep) return; if(t.id==='epDur'){ st.ep.dur=+t.value; epDraw(); } else if(t.id==='epPA'||t.id==='epPB'){ st.ep[t.id==='epPA'?'pA':'pB']=t.value; epDraw(); } });
 document.addEventListener('click',e=>{ if(e.target.closest('#epReset')){ const d=st.ep?.dur; st.ep=null; epInit(); st.ep.dur=d||12; render(); toast('Montants estimés remis.'); } });
 
 /* ---------- Comparaison entre pays ---------- */
