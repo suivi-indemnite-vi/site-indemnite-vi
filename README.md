@@ -333,6 +333,13 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.12.0
+- Coût de la vie pour presque toutes les zones d’indemnité : indice de la ville quand il est publié (États-Unis, Brésil, Australie, Japon, Inde, Italie, Suisse, Allemagne, Russie, Maroc, Cameroun, Pologne, Nigeria, Abou Dhabi), sinon indice du pays entier (FMI) ; pouvoir d’achat, inflation, historique, comparaison et PDF disponibles partout
+- Avertissement ⚠ sous le choix de la zone quand l’indice utilisé ne correspond pas exactement à la zone (indice du pays ou de la région, série en retard ou interrompue, historique court)
+- Nouvelle page « Indice utilisé pour chaque zone », avec recherche
+- Comparaison entre pays : le graphique « Évolution dans le temps » a son propre choix de donnée (indemnité en euros, taux de change, coût de la vie ou pouvoir d’achat)
+- Canada : les indices d’Ottawa, Toronto et Vancouver sont de nouveau mis à jour chaque mois (seul Montréal l’était) ; Vancouver utilisait par erreur l’indice du Canada entier
+
 ### Version 1.11.7
 - Espace admin : le tableau du module « Certificats https » reste dans son cadre (texte à la ligne, défilement horizontal sur petit écran)
 - Serveur : une nouvelle version de la configuration https est toujours prise en compte (la porte d’entrée est relancée quand son fichier a changé) ; écart signalé par « site-etat »
@@ -345,9 +352,6 @@ Deux branches seulement :
 
 ### Version 1.11.4
 - Serveur : la porte d’entrée https du site peut désormais accueillir un autre site indépendant hébergé sur la même machine ; aucun changement pour ce site et ses visiteurs
-
-### Version 1.11.3
-- Mesure d’audience : les pages sont enregistrées sous leur vraie adresse (/pouvoir-achat, /grille-indemnites…) ; les statistiques de l’espace admin ne comptent plus que les visiteurs actifs (les robots sont écartés)
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

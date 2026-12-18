@@ -35,9 +35,9 @@ export async function GET(req: Request) {
     db.selectDistinct({ t: sql<string>`split_part(${H.donnee}, '-', 1)`, z: H.cle }).from(H),
   ]);
   const hist = rows.map((r: any) => {
-    const t = String(r.donnee).split('-')[0], dec = t === 'fx' ? 4 : t === 'cpi' ? 1 : 2;
+    const t = String(r.donnee).split('-')[0], dec = t === 'fx' ? 4 : t === 'cpi' ? (Number(r.apres ?? r.avant ?? 0) % 1 ? 2 : 1) : 2;
     const src = r.source ? (/^JORFTEXT\d+$/.test(r.source) ? `<a href="https://www.legifrance.gouv.fr/jorf/id/${r.source}" target="_blank" rel="noopener">arrêté du Journal officiel</a>` : esc(r.source)) : '';
-    const isNewMonth = r.origine === 'statcan' && r.avant != null;
+    const isNewMonth = t === 'cpi' && !['man', 'rest', 'val', 'unval'].includes(r.origine) && r.avant != null;
     return {
       id: r.id, at: atFr(new Date(r.at)), who: r.auteur, orig: r.origine, t, z: r.cle, m: r.periode, dec,
       old: isNewMonth ? null : r.avant == null ? null : Number(r.avant), prev: isNewMonth ? Number(r.avant) : undefined,

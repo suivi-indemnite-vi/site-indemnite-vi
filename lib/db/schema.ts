@@ -54,11 +54,11 @@ export const arretes = pgTable('arretes', {
   titre: text('titre').notNull(),
 });
 
-/** Indice des prix à la consommation par zone (2002 = 100) */
+/** Indice des prix à la consommation par série (ville, région ou pays : voir lib/collect/series-prix.ts) ; la base est indiquée dans « source » */
 export const coutVie = pgTable('cout_vie', {
   zone: text('zone').notNull(),
   mois: text('mois').notNull(),
-  indice: numeric('indice', { precision: 8, scale: 1 }).notNull(),
+  indice: numeric('indice', { precision: 24, scale: 6 }).notNull(),
   serie: text('serie').notNull(),
   vecteur: text('vecteur'),
   source: text('source').notNull(),
@@ -74,8 +74,8 @@ export const historique = pgTable('historique', {
   donnee: text('donnee').notNull(),        // geo, fixe, fx, cpi
   cle: text('cle').notNull(),              // zone ou devise
   periode: text('periode').notNull(),
-  avant: numeric('avant', { precision: 18, scale: 6 }),
-  apres: numeric('apres', { precision: 18, scale: 6 }),
+  avant: numeric('avant', { precision: 24, scale: 6 }),
+  apres: numeric('apres', { precision: 24, scale: 6 }),
   brut: text('brut'),                      // valeur telle que reçue
   controles: jsonb('controles').notNull(), // [{c, exp, got, ok}]
   enregistree: integer('enregistree').notNull(), // 1 = enregistrée, 0 = refusée
@@ -89,7 +89,7 @@ export const valeursAdmin = pgTable('valeurs_admin', {
   donnee: text('donnee').notNull(),        // geo-vie, geo-via, fixe, fx, cpi
   cle: text('cle').notNull(),              // zone, devise (taux) ou TOUTES (part fixe)
   periode: text('periode').notNull(),      // AAAA-MM (début de trimestre pour la part géo)
-  valeur: numeric('valeur', { precision: 18, scale: 6 }),   // vide = valeur saisie retirée
+  valeur: numeric('valeur', { precision: 24, scale: 6 }),   // vide = valeur saisie retirée
   source: text('source').notNull(),
 });
 

@@ -7,7 +7,7 @@ import type { Check } from '../checks';
 
 type Level = 'info' | 'ok' | 'warn' | 'err';
 export type Value = { key: string; label: string; v: number; raw: string; dec: number; checks: Check[]; [k: string]: unknown };
-type Entry = {
+export type Entry = {
   type: 'geo' | 'fixe' | 'fx' | 'cpi'; src: string; title: string; concerne: string; url: string; method: string;
   http: number | null; ms: number | null; size: number | null; status: 'ok' | 'none' | 'retry' | 'check' | 'fail';
   values: Value[]; logs: [string, Level, string][]; err: string | null; todo: string | null; at: Date;
@@ -23,11 +23,11 @@ const DELAYS = (process.env.COLLECTE_DELAIS ?? '0,600,1800').split(',').map(Numb
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 
 /** Requête HTTP avec 3 essais ; journalise chaque essai ; renvoie le corps ou null */
-export async function fetchRetry(e: Entry, url: string, init: RequestInit = {}, timeoutS = 30): Promise<Buffer | null> {
-  const t0 = Date.now();
-  for (let k = 0; k < DELAYS.length; k++) {
-    if (k) { log(e, 'info', `Nouvel essai dans ${Math.round(DELAYS[k] / 60) || DELAYS[k] + ' s'}${DELAYS[k] >= 60 ? ' min' : ''} (essai ${k + 1}/${DELAYS.length})`); await sleep(DELAYS[k]); }
-    log(e, 'info', `Requête envoyée (essai ${k + 1}/${DELAYS.length}, délai maximum ${timeoutS} s)`);
+export async function fetchRetry(e: Entry, url: string, init: RequestInit = {}, timeoutS = 30, essais = DELAYS.length): Promise<Buffer | null> {
+  const t0 = Date.now(), n = Math.min(essais, DELAYS.length);
+  for (let k = 0; k < n; k++) {
+    if (k) { log(e, 'info', `Nouvel essai dans ${Math.round(DELAYS[k] / 60) || DELAYS[k] + ' s'}${DELAYS[k] >= 60 ? ' min' : ''} (essai ${k + 1}/${n})`); await sleep(DELAYS[k]); }
+    log(e, 'info', `Requête envoyée (essai ${k + 1}/${n}, délai maximum ${timeoutS} s)`);
     try {
       const r = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutS * 1000), headers: { 'User-Agent': 'collecte-indemnite-vi/1.0', ...(init.headers ?? {}) } });
       e.http = r.status;
@@ -40,7 +40,7 @@ export async function fetchRetry(e: Entry, url: string, init: RequestInit = {}, 
     } catch (ex: any) { e.http = null; log(e, 'warn', ex?.name === 'TimeoutError' ? `Pas de réponse après ${timeoutS} s` : `Échec : ${ex?.message ?? ex}`); }
   }
   e.ms = Date.now() - t0; e.status = 'fail';
-  log(e, 'err', `Abandon après ${DELAYS.length} essais : nouvel essai au prochain passage (rattrapage automatique)`);
+  log(e, 'err', `Abandon après ${n} essai${n > 1 ? 's' : ''} : nouvel essai au prochain passage (rattrapage automatique)`);
   return null;
 }
 

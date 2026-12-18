@@ -2,24 +2,12 @@ const SITE=Object.assign({nom:'Mon site VI',sousTitre:'',dons:null,hebergeur:nul
 
 const CURRENT_MONTH = new Date().toISOString().slice(0,7);
 let PROV = { fx: null, from: '1er', to: '' };   // moyenne provisoire du mois en cours (cours quotidiens BCE), fixée au chargement
-// Villes pour lesquelles Statistique Canada publie un indice, par zone d'indemnité (la 1re est l'indice par défaut)
-const CPI_CITIES = {
-  'CANADA (AUTRES VILLES)': ['Montréal','Québec'],
-  'CANADA (OTTAWA, MONCTON)': ['Ottawa-Gatineau (partie ontarienne)','Saint John (N.-B., le plus proche de Moncton)','Nouveau-Brunswick (province)'],
-  'CANADA (TORONTO)': ['Toronto','Calgary','Edmonton','Winnipeg','Halifax','Regina','Saskatoon','Victoria','St. John\'s','Thunder Bay','Whitehorse','Yellowknife','Iqaluit'],
-  'CANADA (VANCOUVER)': ['Vancouver']
-};
-// Villes regroupées dans chaque zone d'indemnité (même montant, prix différents)
-const ZONE_MULTI = {
-  'CANADA (AUTRES VILLES)': 'Montréal, Québec, Sherbrooke et les autres villes francophones',
-  'CANADA (OTTAWA, MONCTON)': 'Ottawa, Moncton',
-  'CANADA (TORONTO)': 'Toronto, Calgary, Edmonton, Winnipeg, Halifax et les autres villes anglophones'
-};
 const MONTHS_FR = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const st = { zone:'CANADA (AUTRES VILLES)', mode:'vie', alert:false, fail:false, histYear:'2026', drawer:null, sinceMonth:null, proposals:null, admin:false };
 let D = null;
 
 const $ = (s,el=document)=>el.querySelector(s);
+const fmtI = n=> n==null?'—':fmt(n,Math.abs(n)<1e4?1:0);   // indice des prix
 const fmt = (n,d=2)=> n==null?'—':n.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct = (r,d=2)=> r==null||!isFinite(r)?'—':(r>0?'+':r<0?'−':'')+Math.abs(r*100).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d})+' %';
 const cls = (r,inv=false)=> r==null||!isFinite(r)||Math.abs(r)<1e-9?'':((r>0)!==inv?'up':'down');
@@ -107,7 +95,8 @@ let JL = null;   // journal réel d'un passage de collecte (journal.json)
 const curLabel = d => d==='CAD'?'$ CA':d==='USD'?'$ US':d==='EUR'?'€':(d||'—');
 function seriesFor(z){
   let rows;
-  if(D.canada[z]) rows=canadaSeries(z).map(r=>({...r,dev:'CAD'}));
+  const cpiAt=cpiOfMonth(z), cpiFail=m=>st.fail&&m==='2026-10';   // panne simulée : indice d'oct. (publié mi-nov.) non récupéré
+  if(D.canada[z]) rows=canadaSeries(z).map(r=>({...r,dev:'CAD',cpi:cpiFail(r.m)?null:cpiAt(r.m)}));
   else {
     const Z=H.zones[z]; if(!Z) return null;
     rows=H.months.map((m,i)=>{
@@ -116,7 +105,7 @@ function seriesFor(z){
       const srcMap=st.mode==='vie'?Z.sv:Z.sa; let src=null; for(const q of Object.keys(srcMap)) if(q<=m) src=srcMap[q];
       let d=Z.d; if(d && EURO_SWITCH[d] && m>=EURO_SWITCH[d]) d='EUR';
       const fx = d==='EUR'?1:(st.fail&&m===CURRENT_MONTH)?null:(d&&H.fx[d]?H.fx[d][i]:null), fixe=fixeAt(m);   // panne simulée : cours du mois en cours non récupérés
-      return {m,fixe,geo,total:geo==null?null:+(fixe+geo).toFixed(2),fx,fxProv:m===CURRENT_MONTH&&fx!=null&&d!=='EUR',cpi:null,statut:CODE_ST[code],srcId:src,dev:d};
+      return {m,fixe,geo,total:geo==null?null:+(fixe+geo).toFixed(2),fx,fxProv:m===CURRENT_MONTH&&fx!=null&&d!=='EUR',cpi:cpiFail(m)?null:cpiAt(m),statut:CODE_ST[code],srcId:src,dev:d};
     });
   }
   return withCpi(applyCommunity(z,rows));
@@ -165,7 +154,7 @@ function paCalc(rows,a,b){
 function paStart(rows,want){ let a=Math.min(want,rows.length-2); while(a>=0&&!paOk(rows[a])) a--; return a; }
 const lkClose=`<button type="button" class="btn" data-close style="justify-self:end">Fermer</button>`;
 function lkHTML(){
-  const z=st.zone, rows=seriesFor(z), dev=rows.at(-1).dev, cl=curLabel(dev), city=(CPI_CITIES[z]||['—'])[0], n=rows.length;
+  const z=st.zone, rows=seriesFor(z), dev=rows.at(-1).dev, cl=curLabel(dev), city=cpiCity(z), n=rows.length;
   const okI=rows.map((r,i)=>paOk(r)?i:-1).filter(i=>i>=0); if(!okI.length) return `<p class="muted">Pas assez de données.</p>`+lkClose;
   let b=Number.isInteger(st.lkB)&&st.lkB<n?st.lkB:n-1; let a=okI.includes(st.lkA)&&st.lkA<b?st.lkA:[...okI].reverse().find(i=>i<b);
   if(a==null) return `<p class="muted">Pas assez de données.</p>`+lkClose;
@@ -183,12 +172,12 @@ function lkHTML(){
   h+=step(1,'Votre indemnité en euros',`${fmt(R.A.total)} € en ${mA} → ${fmt(R.T.v)} € en ${mlabel(R.T.m)} ${chip(R.di)}`);
   h+=step(2,`Convertie en ${cl}`,`1 € = ${fmt(R.A.fx,4)} ${cl} (moyenne ${deM(rows[a].m)}) → ${fmt(R.F.v,4)} ${cl} (${R.fxLab}) ${chip(R.df)}<br>Votre indemnité vaut ${fmt(R.A.total*R.A.fx)} ${cl} → ${fmt(R.T.v*R.F.v)} ${cl} ${chip(R.dl)}`);
   h+=step(3,`L'indice des prix à ${esc(city)}`,R.noCpi?`<span class="${R.warn?'down':'muted'}">${R.warn?'⚠ ':''}Pas d'indice des prix après ${mA} : ${R.cpiWhy}.</span><br><span class="muted">L'évolution des prix n'est pas connue : choisissez un mois de départ plus ancien.</span>`
-    :`Indice des prix : ${fmt(R.A.cpi,1)} (${mA}) → ${fmt(R.C.v,1)} (${mlabel(R.C.m)}${R.C.carried?', dernier indice publié':''}) ${chip(R.dc,true)}<br>Entre ces deux mois, les prix ont ${Math.abs(R.dc)<5e-4?'très peu changé':R.dc>0?'augmenté':'baissé'}.<br><span class="muted">Quand les prix augmentent, la même somme permet d'acheter moins.</span>`);
+    :`Indice des prix : ${fmtI(R.A.cpi)} (${mA}) → ${fmtI(R.C.v)} (${mlabel(R.C.m)}${R.C.carried?', dernier indice publié':''}) ${chip(R.dc,true)}<br>Entre ces deux mois, les prix ont ${Math.abs(R.dc)<5e-4?'très peu changé':R.dc>0?'augmenté':'baissé'}.<br><span class="muted">Quand les prix augmentent, la même somme permet d'acheter moins.</span>`);
   if(R.noCpi) return h+`<div class="lkres"><span class="small muted">Résultat</span><div class="big num muted">non calculable</div><div class="small">Sans évolution des prix, le pouvoir d'achat ne peut pas être calculé.</div></div>`+lkClose;
   h+=`<div class="lkres"><span class="small muted">Résultat</span><div class="big num ${cls(R.g)}">${arrow(R.g)} ${pct(R.g,1)}</div>
     <div class="small">Avec votre indemnité, vous pouvez acheter <strong>${fmt(Math.abs(R.g)*100,1)} % ${R.g>=0?'de plus':'de moins'}</strong> sur place en ${mB} qu'en ${mA}.</div>
     <div class="small muted num">Calcul : ${fmt(1+R.dl,4)} (indemnité en ${esc(dev)}) ÷ ${fmt(1+R.dc,4)} (prix) − 1 = ${pct(R.g,1)}</div></div>
-  <p class="src" style="margin:0">Sources : arrêtés du Journal officiel · taux de référence de la BCE · adapté de Statistique Canada (indice des prix, ${esc(city)}).</p>`;
+  <p class="src" style="margin:0">Sources : arrêtés du Journal officiel · taux de change : ${dev==='CAD'||H.fxSrc[dev]==='BCE'?'BCE':'Frankfurter'} · ${cpiSrcLine(z)}.</p>`;
   return h+lkClose;
 }
 function lastChangeIndex(rows){ for(let i=rows.length-1;i>0;i--){ if(rows[i].total!==rows[i-1].total && rows[i].total!=null) return i; } return 0; }
@@ -201,7 +190,27 @@ function fiab(statut){
   if(/reconstitue/.test(statut)) return ['Reconstitué','mid'];                        // avant 2023, non vérifiable
   return ['Calculé','ok'];                                                             // % officiel appliqué au dernier montant officiel
 }
-const isCanada = z=>!!D.canada[z];
+/* ---------- Coût de la vie : une série d'indices par ville, région ou pays (H.cpiSer), choisie pour chaque zone (H.cpiOf) ---------- */
+const CPI_RETARD=6;   // retard (en mois) à partir duquel on prévient : le FMI publie souvent avec 3 à 4 mois de décalage
+const nbMois=(a,b)=>(+b.slice(0,4)-+a.slice(0,4))*12+(+b.slice(5)-+a.slice(5));
+function cpiInfo(z){ const o=H?.cpiOf?.[z], c=o&&H.cpiSer?.[o.k]; if(!c) return null; return {...c, k:o.k, a:o.a||'', src:H.cpiSrc?.[c.s]||{nom:c.s,long:c.s,url:''}}; }
+const cpiCity = z => cpiInfo(z)?.l || '—';
+const cpiBase = z => cpiInfo(z)?.b || '';
+// Nom de la source à citer (Statistique Canada demande « adapté de »)
+const cpiSrcName = c => c ? (c.s==='statcan'?'adapté de Statistique Canada':c.src.nom) : '';
+const cpiSrcLine = z => { const c=cpiInfo(z); return c?`indice des prix : ${esc(cpiSrcName(c))} (${esc(c.l)}${c.b?', '+esc(c.b):''})`:''; };
+// Indice d'un mois ; entre deux indices publiés (villes suivies un mois sur deux), le dernier indice publié
+function cpiOfMonth(z){ const c=cpiInfo(z); if(!c) return ()=>null; const i0=H.months.indexOf(c.f);
+  return m=>{ const i=H.months.indexOf(m)-i0; if(i<0||i>=c.v.length) return null; for(let j=i;j>=0;j--) if(c.v[j]!=null) return c.v[j]; return null; }; }
+// Avertissement seulement quand l'indice utilisé est « particulier » : autre territoire que la zone, série en retard ou arrêtée, historique court
+function cpiWarnings(z){ const c=cpiInfo(z); if(!c) return []; const w=[]; if(c.a) w.push(c.a);
+  const lag=nbMois(c.last,H.months.at(-2));   // indice attendu : celui du mois précédent
+  if(lag>12) w.push('Série interrompue : plus aucun indice publié depuis plus d’un an');
+  else if(lag>=CPI_RETARD) w.push(`Indice publié avec beaucoup de retard (${lag} mois)`);
+  if(c.f>'2018-01') w.push(`Historique court : indice disponible depuis ${mlabel(c.f)} seulement`);
+  return w; }
+function cpiWarnHTML(z){ const w=cpiWarnings(z), c=cpiInfo(z); if(!w.length) return '';
+  return `<div class="note small cpiwarn" role="note" style="display:block"><strong>⚠ Coût de la vie · ${esc(zoneLabel(z))}</strong> : ${w.map(esc).join(' · ')}. <span class="muted">Indice utilisé : ${esc(c.l)} · dernier indice : ${mlabel(c.last)}.</span> <a href="/villes-cout-de-la-vie">Indice de chaque zone</a></div>`; }
 
 /* ---------- Sélecteur de zone ---------- */
 function zoneSelector(id){
@@ -212,7 +221,8 @@ function zoneSelector(id){
 function icons(z){
   const zz = D.zones.find(x=>x.z===z); const dev = zz?.dev; const okFx = dev && (dev==='CAD' || H?.fx[dev]);
   const fx = dev==='EUR' ? '<span title="Zone euro : pas de conversion">€</span>' : `<span class="${okFx?'':'off'}" title="${okFx?'Taux de change suivi ('+dev+')':'Taux de change non disponible'}">💱</span>`;
-  const col = `<span class="${isCanada(z)?'':'off'}" title="${isCanada(z)?'Coût de la vie suivi (Statistique Canada)':'Coût de la vie non disponible pour cette zone'}">📊</span>`;
+  const c=cpiInfo(z), w=c&&cpiWarnings(z).length;
+  const col = `<span class="${c?'':'off'}" title="${c?'Coût de la vie suivi : '+esc(c.l)+(w?' (⚠ indice particulier, voir l’avertissement)':''):'Coût de la vie non disponible pour cette zone'}">📊${w?'<sup aria-hidden="true">⚠</sup>':''}</span>`;
   return `<span class="ic">${fx}${col}</span>`;
 }
 function openZonePanel(btn){
@@ -285,6 +295,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.12.0', d:'', items:['Coût de la vie pour presque toutes les zones d’indemnité : indice de la ville quand il est publié (États-Unis, Brésil, Australie, Japon, Inde, Italie, Suisse, Allemagne, Russie, Maroc, Cameroun, Pologne, Nigeria, Abou Dhabi), sinon indice du pays entier (FMI) ; pouvoir d’achat, inflation, historique, comparaison et PDF disponibles partout', 'Avertissement ⚠ sous le choix de la zone quand l’indice utilisé ne correspond pas exactement à la zone (indice du pays ou de la région, série en retard ou interrompue, historique court)', 'Nouvelle page « Indice utilisé pour chaque zone », avec recherche', 'Comparaison entre pays : le graphique « Évolution dans le temps » a son propre choix de donnée (indemnité en euros, taux de change, coût de la vie ou pouvoir d’achat)', 'Canada : les indices d’Ottawa, Toronto et Vancouver sont de nouveau mis à jour chaque mois (seul Montréal l’était) ; Vancouver utilisait par erreur l’indice du Canada entier']},
   {v:'1.11.7', d:'', items:['Espace admin : le tableau du module « Certificats https » reste dans son cadre (texte à la ligne, défilement horizontal sur petit écran)', 'Serveur : une nouvelle version de la configuration https est toujours prise en compte (la porte d’entrée est relancée quand son fichier a changé) ; écart signalé par « site-etat »']},
   {v:'1.11.6', d:'', items:['Espace admin : nouveau module « Certificats https » (émetteur, date d’expiration et renouvellement automatique des certificats du site) ; module Statistiques : vrais visiteurs, visiteurs non retenus et robots (moteurs de recherche, IA, aperçus de liens, scanners…), avec le nombre de robots différents']},
   {v:'1.11.5', d:'', items:['Serveur : un autre site hébergé sur la même machine peut désormais être servi en https directement sur l’adresse IP du serveur (options globales limitées et vérifiées automatiquement) ; aucun changement pour ce site et ses visiteurs']},
@@ -407,7 +418,7 @@ V.remuneration = ()=>{
       <div class="big num">${fmt(cur.total)} €<span class="muted small"> / mois</span></div>${conv}${usd}
       <dl class="kv num"><dt>Part fixe</dt><dd>${fmt(cur.fixe)} €</dd><dt>Part géographique</dt><dd>${fmt(cur.geo)} €</dd>
       ${hasCpi?(()=>{const i=rows.indexOf(lastCpi), y=rows[i-12]; const d=y?.cpi?lastCpi.cpi/y.cpi-1:null; return `<dt>Hausse des prix sur 12 mois (inflation) · <strong style="color:var(--fg)">${mlabel(lastCpi.m)}</strong>${y?`<br><span class="small muted" style="font-weight:400">prix en ${mlabel(lastCpi.m)} comparés à ${mlabel(y.m)}</span>`:''}</dt><dd class="${cls(d,true)}">${pct(d,1)}</dd>`})()
-        :`<dt>Hausse des prix sur 12 mois (inflation) ${tip(`<strong>Indice du coût de la vie non disponible pour cette zone.</strong><br>Le site n'utilise que des données publiques et fiables, mises à jour régulièrement. Pour cette zone, nous n'en avons pas (encore) :<ul style="margin:4px 0;padding-left:16px"><li>dans beaucoup de pays, l'indice des prix n'est publié que pour le pays entier, pas pour la ville de la mission ;</li><li>il peut être publié avec beaucoup de retard, irrégulièrement, ou sans accès ouvert ;</li><li>dans les pays en crise, en conflit ou à très forte inflation, les chiffres officiels peuvent être interrompus ou peu fiables.</li></ul>Sans cet indice, le pouvoir d'achat ne peut pas être calculé : fiez-vous au montant en devise locale et aux prix sur place. <a href="/methodologie">En savoir plus</a>`,'Pourquoi pas de valeur ?')}</dt><dd class="muted">non disponible</dd>`}</dl>
+        :`<dt>Hausse des prix sur 12 mois (inflation) ${tip(`<strong>Indice du coût de la vie non disponible pour cette zone.</strong><br>Le site n'utilise que des données publiques et fiables, mises à jour régulièrement. Pour cette zone, nous n'en avons pas (encore) :<ul style="margin:4px 0;padding-left:16px"><li>certains pays ne publient aucun indice des prix accessible librement (ni pour la ville, ni pour le pays entier) ;</li><li>il peut être publié avec beaucoup de retard, irrégulièrement, ou sans accès ouvert ;</li><li>dans les pays en crise, en conflit ou à très forte inflation, les chiffres officiels peuvent être interrompus ou peu fiables.</li></ul>Sans cet indice, le pouvoir d'achat ne peut pas être calculé : fiez-vous au montant en devise locale et aux prix sur place. <a href="/methodologie">En savoir plus</a>`,'Pourquoi pas de valeur ?')}</dt><dd class="muted">non disponible</dd>`}</dl>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="small muted">Dernier ajustement (${d1(chg.m)}) :</span>
         <span class="chip ${cls(varPct)||'flat'} num">${arrow(varPct)} ${varEur>0?'+':''}${fmt(varEur)} € · ${pct(varPct)}</span>
         ${tip(`<strong>Ajustement du ${d1(chg.m)}</strong> : c'est le dernier changement de l'indemnité, fixé par le dernier arrêté (<a href="https://www.legifrance.gouv.fr/jorf/id/${lastArrete().id}" target="_blank" rel="noopener">voir l'arrêté</a>).<br>Indemnité du ${d1(prevQ.m)} : ${fmt(prevQ.total)} € → du ${d1(chg.m)} : ${fmt(cur.total)} €, soit ${varEur>0?'+':''}${fmt(varEur)} € (${pct(varPct)}).<br>L'indemnité est ajustée tous les 3 mois ; les détails ne sont pas toujours publiés ailleurs, c'est pourquoi les visiteurs peuvent aussi <a href="/proposer">proposer une valeur</a>.`,'Que représente ce montant ?')}</div>
@@ -439,7 +450,7 @@ V.remuneration = ()=>{
   if(hasCpi && pc){
     const want = st.sinceMonth ? rows.findIndex(r=>r.m===st.sinceMonth) : rows.length-4;
     const iA=paStart(rows,Math.min(want,iEnd-1)), iB=iEnd, R=iA>=0?paCalc(rows,iA,iB):null;
-    const g=R?.g, city=(CPI_CITIES[z]||['—'])[0];
+    const g=R?.g, city=cpiCity(z);
     const sentence = !R?'Pas assez de données pour calculer.'
       : g==null?`Les prix ${R.warn?'n\'ont pas été récupérés':'ne sont pas encore publiés'} après ${mlabel(rows[iA].m)} : le pouvoir d'achat n'est pas calculable. Choisissez un mois de départ plus ancien.`
       : `Avec votre indemnité, vous pouvez acheter <strong>${fmt(Math.abs(g)*100,1)} % ${g>=0?'de plus':'de moins'}</strong> sur place${iB===rows.length-1?'':' en '+mlabel(rows[iB].m)} qu'en ${mlabel(rows[iA].m)}.`;
@@ -454,7 +465,7 @@ V.remuneration = ()=>{
           ['Indemnité en €', fmt(R.A.total)+' €', fmt(R.T.v)+' €', R.di],
           [`Taux € → ${cl}`, fmt(R.A.fx,4), fmt(R.F.v,4), R.df, false, fxNote||(R.F.carried?'taux '+deM(R.F.m):'')],
           [`Indemnité en ${cl}`, fmt(R.A.total*R.A.fx), fmt(R.T.v*R.F.v), R.dl],
-          [`Indice des prix · ${esc(city)} ${tip(`Indice du coût de la vie utilisé : <strong>${esc(city)}</strong> (Statistique Canada).<br>Une zone d'indemnité peut regrouper plusieurs villes et leurs banlieues : leurs prix peuvent évoluer différemment.<br><a href="/villes-cout-de-la-vie">Villes utilisées par zone</a>`,'Quel indice ?')}`, fmt(R.A.cpi,1), R.noCpi?'<span class="muted">'+(R.warn?'non récupéré':'pas encore publié')+'</span>':fmt(R.C.v,1), R.dc, true, !R.noCpi&&R.C.carried?'publié : '+mlabel(R.C.m):'']
+          [`Indice des prix · ${esc(city)} ${tip(`Indice du coût de la vie utilisé : <strong>${esc(city)}</strong> (${esc(cpiInfo(z)?.src.nom||'')}${cpiBase(z)?', '+esc(cpiBase(z)):''}).<br>Une zone d'indemnité peut regrouper plusieurs villes et leurs banlieues : leurs prix peuvent évoluer différemment.<br><a href="/villes-cout-de-la-vie">Indice utilisé pour chaque zone</a>`,'Quel indice ?')}`, fmtI(R.A.cpi), R.noCpi?'<span class="muted">'+(R.warn?'non récupéré':'pas encore publié')+'</span>':fmtI(R.C.v), R.dc, true, !R.noCpi&&R.C.carried?'publié : '+mlabel(R.C.m):'']
         ], ['= Pouvoir d\'achat', g]); })():''}
       ${R?.warn?`<p class="small late" style="margin:0">⚠ Certaines données n'ont pas été récupérées : voir le détail.</p>`:''}
       <button type="button" class="lkbtn ${R?.warn?'warn':''}" id="lkBtn" data-a="${iA}" data-b="${iB}" aria-haspopup="dialog">Voir le détail du calcul</button>
@@ -489,16 +500,16 @@ V.remuneration = ()=>{
     return `<tr><th scope="row">${mlabel(r.m)}</th>
       <td>${cellBtn('ind',`${r.total==null?'<span class="muted">pas encore publiée</span>':arr?`<span class="num ${cls(dind)}">${arrow(dind)} ${pct(dind)}</span> <span class="small muted">arrêté</span>`:'<span class="muted">inchangée</span>'}<br><span class="small muted num">${r.total==null?'':fmt(r.total)+' €'}</span>`)}</td>
       ${euro?'':`<td>${cellBtn('fx',`<span class="num ${cls(dfx)}">${r.fx==null?'<span class="muted">non récupéré</span>':arrow(dfx)+' '+pct(dfx)}</span><br><span class="small muted num">${r.fx==null?'':fmt(r.fx,4)+(r.fxProv?' ('+provRange()+')':'')}</span>`)}</td>`}
-      <td>${hasCpi?cellBtn('cpi',`<span class="num ${cls(dcpi,true)}">${r.cpi==null?`<span class="muted">${cpiKind(r.m)==='miss'?'non récupéré':'pas encore publié'}</span>`:arrow(dcpi,true)+' '+pct(dcpi)}</span>${r.cpi==null?'':`<br><span class="small muted num">${fmt(r.cpi,1)}</span>`}`):'<span class="muted">non disponible</span>'}</td>
+      <td>${hasCpi?cellBtn('cpi',`<span class="num ${cls(dcpi,true)}">${r.cpi==null?`<span class="muted">${cpiKind(r.m)==='miss'?'non récupéré':'pas encore publié'}</span>`:arrow(dcpi,true)+' '+pct(dcpi)}</span>${r.cpi==null?'':`<br><span class="small muted num">${fmtI(r.cpi)}</span>`}`):'<span class="muted">non disponible</span>'}</td>
       <td class="pacol">${cellBtn('pa',`<span class="num ${cls(res)}"><strong>${res==null?'<span class="muted">en attente</span>':arrow(res)+' '+pct(res)}</strong></span>`)}</td></tr>`}).join('');
-  const monthsHead = `<tr><th>Mois</th><th>Indemnité</th>${euro?'':`<th>Taux € → ${curLabel(dev)}</th>`}<th>Coût de la vie${hasCpi?'<br><span class="small muted" style="font-weight:400">'+esc((CPI_CITIES[z]||[''])[0])+'</span>':''}</th><th class="pacol">= Variation<br><span class="small muted" style="font-weight:400">${hasCpi?'pouvoir d\'achat':'indemnité en '+(euro?'€':esc(dev))}, sur 1 mois</span></th></tr>`;
+  const monthsHead = `<tr><th>Mois</th><th>Indemnité</th>${euro?'':`<th>Taux € → ${curLabel(dev)}</th>`}<th>Coût de la vie${hasCpi?'<br><span class="small muted" style="font-weight:400">'+esc(cpiCity(z))+'</span>':''}</th><th class="pacol">= Variation<br><span class="small muted" style="font-weight:400">${hasCpi?'pouvoir d\'achat':'indemnité en '+(euro?'€':esc(dev))}, sur 1 mois</span></th></tr>`;
   // Une seule fenêtre de détail pour les 4 cases : le graphique suit la case cliquée, le tableau est toujours le même
   const drawer = st.drawer ? (()=>{
     const RANGES=[['12','12 derniers mois',13],['24','2 ans',25],['60','5 ans',61],['120','10 ans',121],['all','Depuis 2014',rows.length]];
     const rg=RANGES.find(r=>r[0]===(st.drange||(isMob()?'12':'24')));
     const last=rows.slice(-rg[2]), k=st.drawer;
     const rangeSel=`<div class="field"><label for="drange">Période</label><select id="drange">${RANGES.map(r=>`<option value="${r[0]}" ${r===rg?'selected':''}>${r[1]}</option>`).join('')}</select></div>`;
-    const city=(CPI_CITIES[z]||[zoneLabel(z)])[0], rel=(a,b)=>a!=null&&b!=null?a/b-1:null;
+    const city=cpiCity(z), rel=(a,b)=>a!=null&&b!=null?a/b-1:null;
     // Résultat : pouvoir d'achat (avec coût de la vie) ou indemnité en devise locale (sans)
     const val = r => hasCpi ? paRaw(r) : (r.total!=null&&r.fx!=null ? r.total*r.fx : null);
     const p0 = last.find(r=>val(r)!=null), c0=last.find(r=>r.cpi!=null);
@@ -509,11 +520,11 @@ V.remuneration = ()=>{
       : k==='cpi' ? (c0?spark(last.map(r=>({m:r.m,v:r.cpi!=null?r.cpi/c0.cpi*100:null})),{inv:true,suffix:' %',label:TITLES.cpi})+`<p class="small muted" style="margin:0">100 % = niveau des prix en ${mlabel(c0.m)}.</p>`:'')
       : (p0?spark(last.map(r=>({m:r.m,v:val(r)!=null?val(r)/val(p0)*100:null})),{suffix:' %',label:TITLES.pa,markers:[{m:'2021-06',label:'VIE = VIA'}]})+`<p class="small muted" style="margin:0">100 % = ${mlabel(p0.m)}.</p>`:'');
     const sub=t=>`<br><span class="small muted" style="font-weight:400">${t}</span>`;
-    const head=`<tr><th>Mois</th><th class="r">Indemnité en €${sub('variation à l\'arrêté')}</th>${euro?'':`<th class="r">Taux € → ${curLabel(dev)}${sub('moyenne du mois')}</th>`}${hasCpi?`<th class="r">Indice coût de la vie${sub(esc(city)+' (2002 = 100)')}</th>`:''}<th class="r pacol">Variation ${resName.toLowerCase()}${sub('depuis '+(p0?mlabel(p0.m):'—'))}</th><th class="r pacol">Variation${sub('sur 1 mois')}</th></tr>`;
+    const head=`<tr><th>Mois</th><th class="r">Indemnité en €${sub('variation à l\'arrêté')}</th>${euro?'':`<th class="r">Taux € → ${curLabel(dev)}${sub('moyenne du mois')}</th>`}${hasCpi?`<th class="r">Indice coût de la vie${sub(esc(city)+(cpiBase(z)?' ('+esc(cpiBase(z))+')':''))}</th>`:''}<th class="r pacol">Variation ${resName.toLowerCase()}${sub('depuis '+(p0?mlabel(p0.m):'—'))}</th><th class="r pacol">Variation${sub('sur 1 mois')}</th></tr>`;
     const body=last.slice().reverse().map(r=>{ const p=rows[rows.indexOf(r)-1];
       const di1=rel(r.total,p?.total), eff=/-(01|04|07|10)$/.test(r.m)||(di1!=null&&Math.abs(di1)>1e-9);
       const g=p0&&val(r)!=null?val(r)/val(p0)-1:null, d1=rel(val(r),p?val(p):null);
-      const cpiCell=r.cpi==null?(cpiKind(r.m)==='miss'?'<span class="down">⚠ non récupéré</span>':'<span class="muted">pas encore publié</span>'):`${fmt(r.cpi,1)}${sub(pct(rel(r.cpi,p?.cpi)))}`;
+      const cpiCell=r.cpi==null?(cpiKind(r.m)==='miss'?'<span class="down">⚠ non récupéré</span>':'<span class="muted">pas encore publié</span>'):`${fmtI(r.cpi)}${sub(pct(rel(r.cpi,p?.cpi)))}`;
       return `<tr><td>${mlabel(r.m)}${r===p0?' <span class="small muted">(référence)</span>':''}</td>
         <td class="r num">${r.total==null?'—':fmt(r.total)+' €'}${eff&&di1!=null?`<br><span class="small ${cls(di1)}">${pct(di1)}</span>`:''}</td>
         ${euro?'':`<td class="r num">${r.fx==null?'<span class="down">⚠ non récupéré</span>':fmt(r.fx,4)+(r.fxProv?sub(provRange()):'')}</td>`}
@@ -526,8 +537,8 @@ V.remuneration = ()=>{
         <li><strong>Indemnité</strong> : montant du mois ; la variation n'apparaît que le mois où l'arrêté prend effet (y compris 0,00 %).</li>
         ${hasCpi?'<li><strong>Indice du coût de la vie</strong> : valeur publiée et variation sur 1 mois.</li>':''}
         <li><strong>${resName}</strong> (colonnes mises en évidence) : résultat des autres colonnes, depuis le début de la période (${p0?mlabel(p0.m):'—'}) et sur 1 mois.</li></ul>
-      <p class="src">Sources : arrêtés du Journal officiel${euro?'':' · '+(dev==='CAD'||H.fxSrc[dev]==='BCE'?'taux de référence de la BCE':'Frankfurter (banques centrales)')}${hasCpi?' · adapté de Statistique Canada, tableau 18-10-0004-01 (ne constitue pas une approbation par Statistique Canada)':''} · <a href="/historique">Historique complet</a></p></div>`})():'';
-  return `<section class="view"><h1>Pouvoir d’achat VI</h1>${head}${alert}<div class="grid2">${card}${right}</div>
+      <p class="src">Sources : arrêtés du Journal officiel${euro?'':' · '+(dev==='CAD'||H.fxSrc[dev]==='BCE'?'taux de référence de la BCE':'Frankfurter (banques centrales)')}${hasCpi?' · '+cpiSrcLine(z)+(cpiInfo(z)?.s==='statcan'?' (ne constitue pas une approbation par Statistique Canada)':''):''} · <a href="/historique">Historique complet</a></p></div>`})():'';
+  return `<section class="view"><h1>Pouvoir d’achat VI</h1>${head}${cpiWarnHTML(z)}${alert}<div class="grid2">${card}${right}</div>
   <div class="panel"><h2>Détail des 4 derniers mois</h2><div class="tscroll"><table class="list mtab"><thead>${monthsHead}</thead><tbody>${months}</tbody></table></div>
     <p class="small muted" style="margin:0">${euro?'Zone euro : pas de taux de change.':'Cliquez sur une case (indemnité, taux de change'+(hasCpi?', coût de la vie, pouvoir d\'achat':'')+') pour voir son évolution. La dernière colonne est le résultat des trois autres.'}</p></div>${drawer}</section>`;
 };
@@ -594,14 +605,14 @@ function pdfChart(doc, pts, o){
 async function pdfRecap(){
   const z=st.zone, series=seriesFor(z); if(!series){ toast('Aucune donnée pour cette zone.'); return; }
   const [hA,hB]=histRange(), rows=series.filter(r=>r.m>=hA&&r.m<=hB); if(!rows.length){ toast('Aucune donnée sur cette période.'); return; }
-  const dev=rows.at(-1).dev, mode=st.mode.toUpperCase(), zl=zoneLabel(z), city=(CPI_CITIES[z]||[''])[0];
+  const dev=rows.at(-1).dev, mode=st.mode.toUpperCase(), zl=zoneLabel(z), city=cpiCity(z), cpiC=cpiInfo(z);
   const charts=[];
   const paB=rows.find(r=>paRaw(r)!=null);
   if(paB) charts.push({ title:"Évolution du pouvoir d'achat à partir des euros", unit:`indice, 100 = ${mlabel(paB.m)}`, ref:100, dec:1, color:[36,87,197],
     pts:rows.map(r=>({m:r.m, v:paRaw(r)!=null?paRaw(r)/paRaw(paB)*100:null})),
     cap:[`Ce que l'indemnité versée en euros permet d'acheter sur place (${dev}), base 100 en ${mlabel(paB.m)}.`, `Calcul : indemnité totale (€) × taux de change moyen du mois ÷ indice des prix à la consommation de ${city}.`, 'Au-dessus de 100 : le pouvoir d\'achat a augmenté depuis le début de la période ; en dessous : il a baissé.'] });
-  if(rows.some(r=>r.cpi!=null)) charts.push({ title:`Évolution du coût de la vie · ${city}`, unit:'indice des prix à la consommation (2002 = 100)', dec:1, color:[196,54,47],
-    pts:rows.map(r=>({m:r.m, v:r.cpi})), cap:[`Indice des prix à la consommation de ${city}, tous produits, non désaisonnalisé (2002 = 100).`, 'Une hausse signifie que les prix sur place augmentent.', 'Source : Statistique Canada, tableau 18-10-0004-01.'] });
+  if(rows.some(r=>r.cpi!=null)) charts.push({ title:`Évolution du coût de la vie · ${city}`, unit:`indice des prix à la consommation${cpiC?.b?' ('+cpiC.b+')':''}`, dec:1, color:[196,54,47],
+    pts:rows.map(r=>({m:r.m, v:r.cpi})), cap:[`Indice des prix à la consommation · ${city}, tous produits${cpiC?.b?' ('+cpiC.b+')':''}.`, 'Une hausse signifie que les prix sur place augmentent.', `Source : ${cpiC?.src.long||''}.`, ...cpiWarnings(z).map(w=>'Attention : '+w+'.')] });
   if(dev&&dev!=='EUR'&&rows.some(r=>r.fx!=null)) charts.push({ title:`Évolution du taux de change € -> ${dev}`, unit:`1 € = … ${dev}`, color:[31,138,76],
     pts:rows.map(r=>({m:r.m, v:r.fx})), cap:[`Nombre de ${dev} obtenus pour 1 €, moyenne mensuelle${rows.some(r=>r.fxProv)?' (mois en cours : moyenne provisoire depuis le 1er)':''}.`, 'Une hausse est favorable : chaque euro de l\'indemnité vaut plus en monnaie locale.', `Source : ${dev==='CAD'||H.fxSrc[dev]==='BCE'?'Banque centrale européenne':'Frankfurter'}.`] });
   charts.push({ title:`Évolution de l'indemnité en euros (${mode})`, unit:'€ par mois (part fixe + part géographique, brut)', color:[168,106,0],
@@ -632,7 +643,7 @@ const PAYS_ISO={"AFGHANISTAN":"004","AFRIQUE DU SUD":"710","ALBANIE":"008","ALGE
 const CMP_VALS={
   eur:{l:'Indemnité en euros', short:'Indemnité', dec:2, at:r=>r.total, help:'Montant mensuel brut en euros (part fixe + part géographique) du mois choisi.'},
   fx: {l:'Taux de change (1 € → monnaie locale)', short:'1 € =', dec:4, log:true, base100:true, skipEur:true, at:r=>r.dev==='EUR'?null:r.fx, help:'Taux de change moyen du mois choisi : nombre d’unités de monnaie locale obtenues pour 1 €. Classement et couleurs suivent cette valeur.'},
-  cpi:{l:'Indice du coût de la vie', short:'Indice (2002 = 100)', dec:1, base100:true, at:r=>r.cpi, help:'Indice des prix à la consommation du mois choisi (base 100 en 2002).'},
+  cpi:{l:'Indice du coût de la vie', short:'Indice', dec:1, base100:true, at:r=>r.cpi, help:'Indice des prix à la consommation du mois choisi. Chaque indice a sa propre base (ex. 2020 = 100) : comparez les évolutions, pas les niveaux.'},
   pa: {l:'Pouvoir d’achat', short:'Pouvoir d’achat', dec:2, base100:true, at:r=>paRaw(r), help:'Pouvoir d’achat du mois choisi : indemnité convertie en monnaie locale ÷ indice des prix. Comparable seulement entre zones de même monnaie.'},
 };
 const CMP_PAL=['#1f77b4','#ff7f0e','#2ca02c','#d62728','#9467bd','#8c564b','#e377c2','#7f7f7f','#bcbd22','#17becf','#393b79','#e6550d','#31a354','#843c39','#7b4173','#3182bd','#fd8d3c','#74c476','#ad494a','#a55194'];
@@ -661,6 +672,7 @@ const cmpInk=c=>{ const x=d3.rgb(c); return (0.299*x.r+0.587*x.g+0.114*x.b)>150?
 
 V.comparaison = ()=>{
   const vk=CMP_VALS[st.cmpV]?st.cmpV:'eur', V=CMP_VALS[vk], ms=cmpMonths(), m=ms.includes(st.cmpM)?st.cmpM:cmpDefaultMonth(vk);
+  const ek=CMP_VALS[st.cmpE]?st.cmpE:vk, EV=CMP_VALS[ek];   // donnée du graphique « Évolution dans le temps » (par défaut : celle de la carte)
   const end=ms.includes(st.cmpB)?st.cmpB:ms.at(-1), start=ms.includes(st.cmpA)?st.cmpA:(ms[Math.max(0,ms.indexOf(end)-(isMob()?11:23))]);
   const opt=(arr,v)=>arr.map(([k,l])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(l)}</option>`).join('');
   const monthsOpt=v=>[...ms].reverse().map(x=>`<option value="${x}" ${x===v?'selected':''}>${mlabel(x)}${x===CURRENT_MONTH?' · en cours':''}</option>`).join('');
@@ -674,15 +686,20 @@ V.comparaison = ()=>{
     <span class="small muted"><span class="hint-mouse">Molette ou boutons pour zoomer · glisser pour se déplacer</span><span class="hint-touch">Pincer ou boutons pour zoomer · glisser pour se déplacer · toucher un pays pour sa valeur</span></span></div>
     <div id="cmpMap" class="mapbox"><p class="muted" style="margin:0;padding:20px">Chargement de la carte…</p></div><div id="cmpLegend" class="maplegend"></div></div>
   <div class="panel"><div id="cmpTable"></div></div>
-  <div class="panel cmpevo"><div class="phead" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-end"><h2 style="margin:0">Évolution dans le temps · ${esc(V.l)}</h2>
+  <div class="panel cmpevo"><div class="phead" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-end"><h2 style="margin:0">Évolution dans le temps · ${esc(EV.l)}</h2>
     <div class="toolbar" style="margin:0">
+      <div class="field"><label for="cmpE">Donnée affichée</label><select id="cmpE">${opt(Object.entries(CMP_VALS).map(([k,x])=>[k,x.l]),ek)}</select></div>
       <div class="field"><label for="cmpA">Du</label><select id="cmpA">${monthsOpt(start)}</select></div>
       <div class="field"><label for="cmpB">Au</label><select id="cmpB">${monthsOpt(end)}</select></div>
       <div class="field"><label>Pays affichés</label><div class="cmppick"><button type="button" id="cmpPickBtn" class="btn ghost" aria-expanded="${!!st.cmpPickOpen}">Choisir (<span id="cmpPickN">…</span>) ▾</button><div id="cmpPick" class="cmppickbox" ${st.cmpPickOpen?'':'hidden'}></div></div></div>
     </div></div>
     <div id="cmpChart" class="cmpchart"></div><div id="cmpChartLegend" class="cmplegend"></div>
     <div id="cmpNote"></div>
-    ${vk==='fx'?`<p class="small muted" style="margin:0">Points reliés ; un mois sans valeur n’est pas tracé. Par défaut : les 20 plus grandes valeurs (réelles, sans base 100) au dernier mois de la période ; votre zone, si vous la cochez, apparaît en trait épais.</p>`:`<p class="small muted" style="margin:0">${V.base100?`Base 100 = ${mlabel(start)} pour chaque pays : la courbe montre l’évolution, comparable d’un pays à l’autre. Échelle logarithmique : un doublement a toujours la même hauteur, pour qu’une très forte hausse n’écrase pas les autres courbes.`:'Montants en euros.'} Points reliés ; un mois sans valeur n’est pas tracé. Par défaut : les 20 plus grandes valeurs (réelles, sans base 100) au dernier mois de la période ; votre zone, si vous la cochez, apparaît en trait épais.</p>`}</div>
+    <p class="small muted" style="margin:0">${{
+      eur:'Montants en euros. Par défaut : les 20 plus grandes indemnités au dernier mois de la période.',
+      fx:`Base 100 = ${mlabel(start)} pour chaque pays. Par défaut : les 20 plus grandes valeurs (réelles, sans base 100) au dernier mois de la période.`,
+      cpi:`Base 100 = ${mlabel(start)} pour chaque pays : la courbe montre la hausse des prix sur place (inflation), comparable d’un pays à l’autre. Par défaut : les 20 plus fortes hausses sur la période. Zones sans indice des prix : non tracées ; certains indices sont ceux du pays entier ou d’une région (<a href="/villes-cout-de-la-vie">indice de chaque zone</a>).`,
+      pa:`Base 100 = ${mlabel(start)} pour chaque pays : au-dessus de 100, l’indemnité versée en euros permet d’acheter plus sur place qu’au début de la période (indemnité × taux de change ÷ indice des prix). Par défaut : les 20 plus fortes hausses. Zones sans indice des prix : non tracées.`}[ek]}${EV.base100?' Échelle logarithmique : un doublement a toujours la même hauteur, pour qu’une très forte hausse n’écrase pas les autres courbes.':''} Points reliés ; un mois sans valeur n’est pas tracé ; votre zone, si vous la cochez, apparaît en trait épais.</p></div>
   </section>`;
 };
 
@@ -732,23 +749,25 @@ async function mountComparaison(){
 }
 
 function cmpDrawChart(rebuildPick=true){
-  const vk=CMP_VALS[st.cmpV]?st.cmpV:'eur', V=CMP_VALS[vk], ms=cmpMonths(), D2=cmpData();
+  const vk0=CMP_VALS[st.cmpV]?st.cmpV:'eur', vk=CMP_VALS[st.cmpE]?st.cmpE:vk0, V=CMP_VALS[vk], ms=cmpMonths(), D2=cmpData();
   const end=ms.includes(st.cmpB)?st.cmpB:ms.at(-1); let start=ms.includes(st.cmpA)?st.cmpA:ms[Math.max(0,ms.indexOf(end)-(isMob()?11:23))]; if(start>end) start=end;
   const months=ms.filter(x=>x>=start&&x<=end);
   const series=D2.zones.map(z=>{ const raw=months.map(m=>{ const r=z.by[m]; const v=r?V.at(r):null; return V.skipEur&&z.dev==='EUR'?null:v; });
     const b=V.base100?raw.find(v=>v!=null&&v!==0):null; const pts=months.map((m,i)=>({m, v:raw[i]==null?null:(V.base100?raw[i]/b*100:raw[i])}));
     const last=[...pts].reverse().find(p=>p.v!=null), lastRaw=[...raw].reverse().find(v=>v!=null); return {z, pts, last:last?last.v:null, lastRaw:lastRaw??null}; }).filter(s=>s.last!=null);
+  // Classement : valeur réelle (indemnité, taux) ou évolution sur la période (coût de la vie, pouvoir d'achat : niveaux non comparables)
+  const rk=s=>vk==='eur'||vk==='fx'?s.lastRaw:s.last;
   const key=`${vk}|${st.mode}|${start}|${end}`;
-  if(!st.cmpSel||st.cmpSelKey!==key&&!st.cmpSelManual){ st.cmpSel=[...series].sort((a,b)=>b.lastRaw-a.lastRaw).slice(0,20).map(s=>s.z.z); st.cmpSelKey=key; }
+  if(!st.cmpSel||st.cmpSelKey!==key&&!st.cmpSelManual){ st.cmpSel=[...series].sort((a,b)=>rk(b)-rk(a)).slice(0,20).map(s=>s.z.z); st.cmpSelKey=key; }
   const sel=new Set(st.cmpSel);
-  const shown=series.filter(s=>sel.has(s.z.z)).sort((a,b)=>b.lastRaw-a.lastRaw);
+  const shown=series.filter(s=>sel.has(s.z.z)).sort((a,b)=>rk(b)-rk(a));
   // Liste déroulante de choix des pays
   $('#cmpPickN').textContent=shown.length;
   const q=(st.cmpQ||'').toLowerCase();
   const pickList=$('#cmpPick .cmppicklist'), keepTop=pickList?pickList.scrollTop:0;
   if(rebuildPick){ $('#cmpPick').innerHTML=`<input type="search" id="cmpQ" placeholder="Rechercher…" value="${esc(st.cmpQ||'')}" aria-label="Rechercher un pays ou une zone">
-    <div class="small" style="display:flex;gap:10px"><button type="button" class="linkbtn" data-cmpsel="top">20 plus grandes</button><button type="button" class="linkbtn" data-cmpsel="none">Tout décocher</button></div>
-    <div class="cmppicklist">${[...series].sort((a,b)=>b.lastRaw-a.lastRaw).filter(s=>!q||(zoneLabel(s.z.z)+' '+s.z.pays).toLowerCase().includes(q)).map(s=>`<label><input type="checkbox" data-cmpz="${esc(s.z.z)}" ${sel.has(s.z.z)?'checked':''}><span class="pn">${esc(zoneLabel(s.z.z))}</span><span class="pv num">${cmpFmt(vk,s.lastRaw,s.z.dev)}</span></label>`).join('')}</div>`;
+    <div class="small" style="display:flex;gap:10px"><button type="button" class="linkbtn" data-cmpsel="top">${vk==='cpi'||vk==='pa'?'20 plus fortes hausses':'20 plus grandes'}</button><button type="button" class="linkbtn" data-cmpsel="none">Tout décocher</button></div>
+    <div class="cmppicklist">${[...series].sort((a,b)=>rk(b)-rk(a)).filter(s=>!q||(zoneLabel(s.z.z)+' '+s.z.pays).toLowerCase().includes(q)).map(s=>`<label><input type="checkbox" data-cmpz="${esc(s.z.z)}" ${sel.has(s.z.z)?'checked':''}><span class="pn">${esc(zoneLabel(s.z.z))}</span><span class="pv num">${vk==='cpi'||vk==='pa'?pct(s.last/100-1,1):cmpFmt(vk,s.lastRaw,s.z.dev)}</span></label>`).join('')}</div>`;
     const nl=$('#cmpPick .cmppicklist'); if(nl) nl.scrollTop=keepTop; }
   // Graphique
   const box=$('#cmpChart'); box.innerHTML=''; const mob=isMob(), W=box.clientWidth||900, Hh=mob?Math.round(W*1.3):440, M={l:mob?46:58,r:mob?10:16,t:14,b:34};
@@ -822,7 +841,7 @@ V.historique = ()=>{
     ...(euro?[]:[
       [`Taux moyen du mois € → ${dev}`, r=>cell(r,r.fx,prev(r)?.fx,4,false,r.fxProv?' prov.':'')],
       [`Total (${dev})`, r=>cell(r,loc(r),prev(r)?loc(prev(r)):null)]]),
-    ...(hasCpi?[[`Indice coût de la vie — ${esc((CPI_CITIES[z]||[''])[0])} (2002 = 100)`, r=>cell(r,r.cpi,prev(r)?.cpi,1,true)]]:[]),
+    ...(hasCpi?[[`Indice coût de la vie — ${esc(cpiCity(z))}${cpiBase(z)?' ('+esc(cpiBase(z))+')':''}`, r=>cell(r,r.cpi,prev(r)?.cpi,1,true)]]:[]),
     [hasCpi?'Indice coût de la vie : variation sur 1 mois':(foreign?'Coût de la vie (en devise locale seulement)':'Coût de la vie (non disponible)'), r=>{const p=prev(r); const d=r.cpi!=null&&p?.cpi!=null?r.cpi/p.cpi-1:null; return `<td class="num ${cls(d,true)}">${d==null?'<span class="muted">—</span>':arrow(d,true)+' '+pct(d)}</td>`}],
     ['Pouvoir d\'achat à partir des euros (vs mois préc.)', r=>{const p=prev(r); const a=paRaw(r), b=p?paRaw(p):null; const d=a!=null&&b!=null?a/b-1:null; return `<td class="num ${cls(d)}">${d==null?'<span class="muted">—</span>':arrow(d)+' '+pct(d)}</td>`}],
   ];
@@ -834,7 +853,7 @@ V.historique = ()=>{
   const chart = spark(rows.map(r=>({m:r.m,v:val(r)!=null&&b0?val(r)/b0*100:null})),{w:900,h:170,label:chartTitle,suffix:' %',
     markers:[{m:'2021-06',label:'VIE = VIA depuis le 23/05/2021'}]});
   const fxSrc = euro?'':(dev==='CAD'||H.fxSrc[dev]==='BCE'?'BCE':'Frankfurter');
-  return `<section class="view"><h1>Historique</h1>${head}
+  return `<section class="view"><h1>Historique</h1>${head}${cpiWarnHTML(z)}
   <div class="panel"><h2>${chartTitle} (100 % = ${base?mlabel(base.m):'—'}) · ${esc(zoneLabel(z))} · ${st.mode.toUpperCase()}</h2>${chart}
     ${hasCpi?'':`<p class="small muted" style="margin:0">${foreign?`Conversion en ${esc(dev)} : le pouvoir d'achat n'est calculé qu'en devise locale (${esc(localDev)}), car les prix sont locaux. Le graphique montre l'indemnité convertie en ${esc(dev)}.`:`Coût de la vie non disponible pour cette zone : le graphique montre l'indemnité ${euro?'en euros':'convertie en '+esc(dev)}, pas le pouvoir d'achat.`}</p>`}</div>
   <div class="tscroll"><table class="hist"><thead><tr><th>Mois</th>${rows.map(r=>`<th class="${isChg(r)?'chg':''}">${mlabel(r.m)}</th>`).join('')}</tr></thead><tbody>
@@ -1108,7 +1127,7 @@ function adminHistory(){
       <td class="r num">${h.old==null&&h.prev!=null?'<span class="small muted">nouveau mois</span>':val(h,h.old)}</td><td class="r num"><strong>${ko?'<span class="down">'+esc(h.raw||'—')+'</span>':val(h,h.nw)}</strong></td>
       <td class="r num">${d==null?'—':(d>=0?'+':'')+fmt(d,h.dec||2)+(h.t==='geo'||h.t==='fixe'?' €':'')+'<br><span class="small muted">'+pct(h.nw/base-1)+(h.old==null&&h.prev!=null?' / mois préc.':'')+'</span>'}</td>
       <td>${c?`<button class="chkbtn ${ko?'down':'up'}" type="button" data-hchk="${h.i}" aria-expanded="${!!hd[h.i]}">${ko?'✗ refusée':'✓ conforme'} <span class="small">${hd[h.i]?'▾':'▸'}</span></button><br><span class="small ${ko?'down':'muted'}">${ko?esc(c.filter(x=>!x.ok).map(x=>x.c).join(', '))+' · non enregistrée':'enregistrée'}</span>`:'<span class="small muted">—</span>'}</td>
-      <td><span class="pill ${h.orig==='jo'||h.orig==='bce'||h.orig==='frankfurter'||h.orig==='statcan'?'ok':h.orig==='man'||h.orig==='rest'||h.orig==='retrait'?'mid':''}">${ORIG[h.orig]}</span></td>
+      <td><span class="pill ${h.orig==='jo'||h.orig==='bce'||h.orig==='frankfurter'||H.cpiSrc?.[h.orig]?'ok':h.orig==='man'||h.orig==='rest'||h.orig==='retrait'?'mid':''}">${ORIG[h.orig]||(H.cpiSrc?.[h.orig]?'Collecte '+esc(H.cpiSrc[h.orig].nom):esc(h.orig))}</span></td>
       <td class="small">${h.src||'—'}</td><td><button class="btn ghost small" type="button" data-hdel="${h.i}" title="Supprimer cette ligne de l’historique (la valeur elle-même ne change pas)">Supprimer</button></td></tr>${c&&hd[h.i]?`<tr class="apidet"><td colspan="9"><div class="apibox">
         <div class="small"><strong>Valeur contrôlée</strong> : <code>${esc(h.raw||h.chkOn||String(h.nw))}</code>${h.chkOn&&h.raw==null?'':''} · ${ko?'<strong class="down">refusée : rien n’a été enregistré, la valeur précédente reste en place</strong>':'<span class="up">conforme : enregistrée</span>'}</div>
         <table class="list chktab"><thead><tr><th>Contrôle</th><th>Attendu</th><th>Reçu</th><th>Résultat</th></tr></thead><tbody>${c.map(x=>`<tr${x.ok?'':' class="apifail"'}><td><strong>${esc(x.c)}</strong></td><td>${esc(x.exp)}</td><td><code>${esc(x.got)}</code></td><td class="${x.ok?'up':'down'}">${x.ok?'✓ OK':'✗ Échec'}</td></tr>`).join('')}</tbody></table></div></td></tr>`:''}`; }).join('');
@@ -1127,17 +1146,20 @@ function adminHistory(){
 }
 /* Admin : saisir ou corriger une valeur (part géographique d'une zone, ou part fixe), avec la valeur existante et sa source */
 const MT={geo:'Part géographique',fixe:'Part fixe',fx:'Taux de change',cpi:'Indice du coût de la vie'};
-const cpiZones=()=>Object.keys(D.canada||{}).filter(z=>D.canada[z].series.some(r=>r.cpi!=null));
+// Séries d'indices (ville, région ou pays) : libellé avec le pays pour les séries de ville ou de région
+const cpiKeys=()=>Object.keys(H.cpiSer||{}).sort((a,b)=>cpiLab(a).localeCompare(cpiLab(b),'fr'));
+const cpiLab=k=>{ const c=H.cpiSer[k]; if(!c) return k; return k.includes(' · ')?titleCase(k.split(' · ')[0])+' · '+c.l:c.l; };
+const cpiRaw=(k,m)=>{ const c=H.cpiSer[k]; if(!c) return null; const i=H.months.indexOf(m)-H.months.indexOf(c.f); return i<0||i>=c.v.length?null:c.v[i]; };
 const mKey=mf=>mf.t==='fixe'?'TOUTES':mf.t==='fx'?mf.dev:mf.t==='cpi'?mf.cz:mf.z;
 // Saisie admin en place et valeur de la source qui reprendrait sa place si on la retire
 function mInfo(t,k,m){ const key=[t,k,m,st.mode].join('|'); st.mInfo=st.mInfo||{}; if(st.mInfo[key]) return st.mInfo[key]; st.mInfo[key]={ready:false}; getJson(`/api/admin/saisie?t=${encodeURIComponent(t)}&z=${encodeURIComponent(k)}&m=${m}&mode=${st.mode}`).then(r=>{ st.mInfo[key]={ready:true,admin:r.admin,source:r.source}; render(); }).catch(()=>{}); return st.mInfo[key]; }
 function ovrList(){ if(st.ovrList) return st.ovrList; if(!st.ovrLoad){ st.ovrLoad=true; getJson('/api/admin/saisie?liste=1').then(r=>{ st.ovrList=r.liste||[]; st.ovrLoad=false; render(); }).catch(()=>{ st.ovrLoad=false; }); } return []; }
-const mUnit=(t,v)=>t==='fx'?String(+v).replace('.',','):t==='cpi'?fmt(v,1):fmt(v)+' €';
+const mUnit=(t,v)=>t==='fx'||t==='cpi'?String(+v).replace('.',','):fmt(v)+' €';
 function adminCurrent(t,z,m){
   const ov=st.ovr&&st.ovr[hKey(t,z,m)];
   if(ov) return ov.v==null?null:{v:ov.v, tag:'<span class="pill mid">Saisie admin</span>', src:esc(ov.src), q:t==='geo'?quarterStart(m):m};
   if(t==='fx'){ const i=H.months.indexOf(m), v=H.fx[z]?H.fx[z][i]:null; return v==null?null:{v, tag:`<span class="pill ok">${m===CURRENT_MONTH?'moyenne provisoire':'moyenne du mois'}</span>`, src:'Banque centrale européenne (cours de référence)', q:m}; }
-  if(t==='cpi'){ const r=(D.canada[z]?.series||[]).find(x=>x.m===m); return !r||r.cpi==null?null:{v:r.cpi, tag:'<span class="pill ok">Statistique Canada</span>', src:'Statistique Canada (IPC mensuel)', q:m}; }
+  if(t==='cpi'){ const v=cpiRaw(z,m), c=H.cpiSer[z], so=c&&H.cpiSrc[c.s]; return v==null?null:{v, tag:`<span class="pill ok">${esc(so?.nom||'')}</span>`, src:esc(so?.long||''), q:m}; }
   if(t==='fixe'){ const v=fixeAt(m); return v==null?null:{v, tag:fixePill, src:fixeLinks(m,true)}; }
   const s=seriesFor(z), r=s&&s.find(x=>x.m===m); if(!r||r.geo==null) return null;
   const [fl,fc]=fiab(r.statut);
@@ -1145,19 +1167,19 @@ function adminCurrent(t,z,m){
 }
 function adminManual(){
   const mf=st.mf||(st.mf={t:'geo',z:st.zone,m:CURRENT_PERIOD});
-  const devs=Object.keys(H.fx).filter(d=>d!=='EUR').sort(), czs=cpiZones();
+  const devs=Object.keys(H.fx).filter(d=>d!=='EUR').sort(), czs=cpiKeys();
   if(!mf.dev||!devs.includes(mf.dev)) mf.dev=devs.includes('CAD')?'CAD':devs[0];
-  if(!mf.cz||!czs.includes(mf.cz)) mf.cz=czs[0];
+  if(!mf.cz||!czs.includes(mf.cz)) mf.cz=cpiInfo(st.zone)?.k||czs[0];
   const t=mf.t, k=mKey(mf), cur=adminCurrent(t,k,mf.m);
   const zones=[...D.zones].sort((a,b)=>zoneLabel(a.z).localeCompare(zoneLabel(b.z),'fr'));
-  const what=t==='fixe'?'part fixe':t==='fx'?'taux de change · 1 € = … '+esc(k):t==='cpi'?'indice du coût de la vie · '+esc(D.canada[k]?.label||k):'part géographique · '+esc(zoneLabel(k));
+  const what=t==='fixe'?'part fixe':t==='fx'?'taux de change · 1 € = … '+esc(k):t==='cpi'?'indice du coût de la vie · '+esc(cpiLab(k)):'part géographique · '+esc(zoneLabel(k));
   const keyField=t==='fixe'?'<div class="field"><label>Zone</label><span class="muted" style="padding:8px 0">Toutes les zones (part fixe identique partout)</span></div>'
     :t==='fx'?`<div class="field"><label for="mdev">Devise</label><select id="mdev">${devs.map(d=>`<option value="${esc(d)}" ${d===k?'selected':''}>${esc(d)}</option>`).join('')}</select></div>`
-    :t==='cpi'?`<div class="field"><label for="mcz">Ville de l’indice</label><select id="mcz">${czs.map(z=>`<option value="${esc(z)}" ${z===k?'selected':''}>${esc(D.canada[z].label)}</option>`).join('')}</select></div>`
+    :t==='cpi'?`<div class="field"><label for="mcz">Série d’indice (ville, région ou pays)</label><select id="mcz">${czs.map(z=>`<option value="${esc(z)}" ${z===k?'selected':''}>${esc(cpiLab(z))}</option>`).join('')}</select></div>`
     :`<div class="field"><label for="mzone">Zone</label><select id="mzone">${zones.map(x=>`<option value="${esc(x.z)}" ${x.z===k?'selected':''}>${esc(zoneLabel(x.z))}</option>`).join('')}</select></div>`;
-  const lab=t==='fx'?`Nouveau taux (1 € = … ${esc(k)}, jusqu’à 6 décimales)`:t==='cpi'?'Nouvel indice (1 décimale, ex. 171,6)':'Nouveau montant (€) ou variation (%)';
-  const ph=t==='fx'?(cur?fmt(cur.v,4):'1,5439'):t==='cpi'?(cur?fmt(cur.v,1):'171,6'):`${cur?fmt(cur.v):'1889,73'} ou +0,71 %`;
-  const srcPh=t==='fx'?'ex. lien de la BCE':t==='cpi'?'ex. lien de Statistique Canada':'ex. lien Légifrance de l’arrêté';
+  const lab=t==='fx'?`Nouveau taux (1 € = … ${esc(k)}, jusqu’à 6 décimales)`:t==='cpi'?'Nouvel indice (jusqu’à 6 décimales, ex. 171,6)':'Nouveau montant (€) ou variation (%)';
+  const ph=t==='fx'?(cur?fmt(cur.v,4):'1,5439'):t==='cpi'?(cur?String(cur.v).replace('.',','):'171,6'):`${cur?fmt(cur.v):'1889,73'} ou +0,71 %`;
+  const srcPh=t==='fx'?'ex. lien de la BCE':t==='cpi'?'ex. lien de l’institut statistique':'ex. lien Légifrance de l’arrêté';
   return `<form class="panel card" id="manual" novalidate><h2>Saisir ou corriger une valeur</h2>
     <div class="field"><label>Donnée</label><div class="seg" role="group">${Object.entries(MT).map(([v,l])=>`<button type="button" data-mt="${v}" aria-pressed="${t===v}">${l}</button>`).join('')}</div></div>
     <div class="row">${keyField}
@@ -1278,7 +1300,7 @@ function adminApiLog(){
       <div style="margin-top:6px;display:grid;gap:8px">
         <div><strong>Taux de change (BCE) · 1 requête</strong><br><em>Cours de référence quotidiens</em> : une seule requête à la Banque centrale européenne, qui renvoie le dernier cours de chaque devise face à l’euro (29 devises, donc autant de lignes « valeur enregistrée »).</div>
         <div><strong>Taux de change (Frankfurter) · 1 requête</strong><br><em>Cours quotidiens (banques centrales)</em> : une seule requête à l’API Frankfurter (api.frankfurter.dev) pour toutes les devises que la BCE ne publie pas (environ 110 : afghani, franc CFA, rial…). Elle redemande les cours du mois en cours et des 3 mois précédents : un cours corrigé par Frankfurter met à jour la moyenne du mois concerné (ligne dans l’historique). Une ligne « valeur enregistrée » par devise, avec la moyenne provisoire du mois. La BCE reste prioritaire : une devise qu’elle publie n’est jamais demandée à Frankfurter.</div>
-        <div><strong>Coût de la vie (Statistique Canada) · 1 requête par ville</strong><br><em>Indice des prix à la consommation</em> : une requête qui demande les 3 derniers mois publiés de l’indice. Elle renvoie 3 valeurs (lignes « valeur 1/3 à 3/3 », du mois le plus récent au plus ancien).</div>
+        <div><strong>Coût de la vie (18 sources) · 1 à 4 requêtes par source</strong><br><em>Indices des prix à la consommation</em> : une entrée de journal par source (FMI pour les indices nationaux, Statistique Canada, BLS, IBGE, ABS, Japon, Inde, ISTAT, Zurich, Genève, Maroc, Cameroun, Abou Dhabi, Pologne, Destatis, Banque de Russie, Nigeria, BRI). Une source n’est interrogée que si l’indice du mois précédent lui manque encore ; les nouveaux mois sont ajoutés, un mois déjà stocké n’est jamais remplacé. Chaque valeur est contrôlée (nombre positif, écart avec le mois précédent entre −50 % et +900 %) : une valeur refusée est notée dans l’historique.</div>
         <div><strong>Part géographique (Journal officiel) · de 1 à 11 requêtes</strong><br>1. <em>Liste des fichiers du Journal officiel</em> : toujours la première, elle recense les fichiers quotidiens publiés.<br>2. <em>Fichier du Journal officiel du jour J</em> : un fichier par jour, téléchargé et lu pour y chercher un arrêté qui modifie la part géographique. Un fichier déjà lu avec succès n’est jamais relu : une collecte normale en lit 1 à 3, et un import lancé juste après n’en lit aucun (le passage ne compte alors que la liste).</div>
         <div><strong>Part fixe (Légifrance) · 5 requêtes</strong><br>1. <em>Jeton d’accès OAuth</em> : demande d’une clé temporaire à PISTE à partir des identifiants du site.<br>2. <em>Décret 2000-1159, art. 18 (formule)</em> : texte qui définit la formule (la moitié du traitement annuel divisé par 12).<br>3. <em>Grille des indices (barème A)</em> : table qui convertit l’indice brut en indice majoré.<br>4. <em>Barème des traitements (barème B)</em> : table qui convertit l’indice majoré en traitement annuel brut.<br>5. <em>Calcul de la part fixe</em> : rien n’est envoyé, le site refait le calcul en local à partir des 3 textes ; « Rien de nouveau » si le montant est identique, sinon modification.</div>
       </div>
@@ -1458,7 +1480,7 @@ async function downloadCSV(all){
   const zones=all?D.zones.map(x=>x.z):[st.zone], keep=st.mode, out=['zone;pays;mois;mode;part_fixe_eur;part_geo_eur;total_eur;fiabilite;source_arrete;devise;taux_eur_devise;taux_moyenne_partielle;indice_cout_vie_2002_100;ville_indice'];
   for(const z of zones){ const pays=(D.zones.find(x=>x.z===z)||{}).pays||'';
     for(const mode of ['vie','via']){ st.mode=mode; const rows=seriesFor(z); if(!rows) continue;
-      for(const r of rows) out.push([z,pays,r.m,mode.toUpperCase(),n(r.fixe),n(r.geo),n(r.total),r.community?'communaute':(r.statut||''),r.srcId?'https://www.legifrance.gouv.fr/jorf/id/'+r.srcId:'',r.dev||'',n(r.fx==null?null:+r.fx.toFixed(6)),r.fxProv?'oui':'',n(r.cpi),r.cpi!=null?(CPI_CITIES[z]||[''])[0]:''].map(s=>/[;"\n]/.test(s)?'"'+String(s).replace(/"/g,'""')+'"':s).join(';')); } }
+      for(const r of rows) out.push([z,pays,r.m,mode.toUpperCase(),n(r.fixe),n(r.geo),n(r.total),r.community?'communaute':(r.statut||''),r.srcId?'https://www.legifrance.gouv.fr/jorf/id/'+r.srcId:'',r.dev||'',n(r.fx==null?null:+r.fx.toFixed(6)),r.fxProv?'oui':'',n(r.cpi),r.cpi!=null?cpiCity(z):''].map(s=>/[;"\n]/.test(s)?'"'+String(s).replace(/"/g,'""')+'"':s).join(';')); } }
   st.mode=keep;
   const blob=new Blob(['﻿'+out.join('\r\n')],{type:'text/csv;charset=utf-8'});
   const filename=all?'indemnite-toutes-zones.csv':`indemnite-${st.zone.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}.csv`;
@@ -1477,8 +1499,11 @@ function adminData(){
   const cur=curs.includes(st.admCur)?st.admCur:(curs.includes('CAD')?'CAD':curs[0]);
   const vals=Dd.rates[cur]||[]; let sum=0,n=0;
   const fxRows=Dd.dates.map((d,i)=>{ const v=vals[i]; if(v!=null){sum+=v;n++;} return `<tr><td>${fmtDay(d)}</td><td class="r num">${v==null?'—':fmt(v,4)}</td><td class="r num">${n?fmt(sum/n,4):'—'}</td><td class="r small muted">${n} cours</td></tr>`; }).reverse().join('');
-  const cpiN=st.cpiN||'4', cs=D.canada['CANADA (AUTRES VILLES)'].series.filter(r=>r.cpi!=null), cpiAll=cs.map((r,i)=>({m:r.m,v:r.cpi,m1:i>0?r.cpi/cs[i-1].cpi-1:null,m12:i>=12?r.cpi/cs[i-12].cpi-1:null}));
-  const cpiRows=(cpiN==='all'?cpiAll:cpiAll.slice(-cpiN)).reverse().map(r=>`<tr><td>${mlabel(r.m)}</td><td class="r num"><strong>${fmt(r.v,1)}</strong>${ovAt('cpi','CANADA (AUTRES VILLES)',r.m)?' '+tagA:''}</td><td class="r num ${cls(r.m1,true)}">${pct(r.m1)}</td><td class="r num ${cls(r.m12,true)}">${pct(r.m12)}</td></tr>`).join('');
+  const cpiN=st.cpiN||'4', cks=cpiKeys(), ck=cks.includes(st.admCpi)?st.admCpi:(cpiInfo(st.zone)?.k||cks[0]), cser=H.cpiSer[ck], cso=H.cpiSrc[cser.s];
+  const cs=cser.v.map((v,i)=>({m:H.months[H.months.indexOf(cser.f)+i],cpi:v})).filter(r=>r.cpi!=null), cpiAll=cs.map((r,i)=>({m:r.m,v:r.cpi,m1:i>0?r.cpi/cs[i-1].cpi-1:null,m12:i>=12&&cs[i-12].m===H.months[H.months.indexOf(r.m)-12]?r.cpi/cs[i-12].cpi-1:null}));
+  const lagOf=k=>nbMois(H.cpiSer[k].last,H.months.at(-2)), lates=cks.filter(k=>lagOf(k)>=CPI_RETARD).sort((a,b)=>lagOf(b)-lagOf(a));
+  const sansIndice=D.zones.filter(x=>!cpiInfo(x.z)).map(x=>zoneLabel(x.z));
+  const cpiRows=(cpiN==='all'?cpiAll:cpiAll.slice(-cpiN)).reverse().map(r=>`<tr><td>${mlabel(r.m)}</td><td class="r num"><strong>${fmt(r.v,r.v<1e4?1:0)}</strong>${ovAt('cpi',ck,r.m)?' '+tagA:''}</td><td class="r num ${cls(r.m1,true)}">${pct(r.m1)}</td><td class="r num ${cls(r.m12,true)}">${pct(r.m12)}</td></tr>`).join('');
   const fixeRows=[...FIXE].reverse().map(([m,v],i,arr)=>`<tr><td>${d1(m)}</td><td class="r num"><strong>${fmt(v)} €</strong>${ovAt('fixe','TOUTES',m)?' '+tagA:''}${i<arr.length-1?`<br><span class="small muted">${pct(v/arr[i+1][1]-1)}</span>`:''}</td><td class="small">${fixeLinks(m,true)}</td></tr>`).join('');
   const LF=id=>`https://www.legifrance.gouv.fr/jorf/id/${id}`;
   return `<div class="panel"><h2>Données collectées (stockées, visibles par l'admin seulement)</h2>
@@ -1491,9 +1516,12 @@ function adminData(){
         <div class="tscroll" style="max-height:300px;overflow-y:auto"><table class="list"><thead><tr><th>Jour</th><th class="r">1 € = ${cur}</th><th class="r">Moyenne du mois<br><span class="small muted" style="font-weight:400">depuis le 01/${H.prov.month.slice(5)}</span></th><th class="r">Base</th></tr></thead><tbody>${fxRows}</tbody></table></div>
         ${(()=>{ const o=ovAt('fx',cur,H.prov.month); return o?`<p class="small" style="margin:6px 0 0">Moyenne retenue pour ${mlabel(H.prov.month)} : <strong class="num">${mUnit('fx',o.v)}</strong> ${tagA} <span class="muted">(remplace la moyenne des cours ci-dessus)</span></p>`:''; })()}
         <p class="src">Source pour ${esc(cur)} : ${cur==='CAD'||H.fxSrc[cur]==='BCE'?'BCE, cours de référence quotidiens (pas de cours le week-end ni les jours fériés TARGET)':'Frankfurter (api.frankfurter.dev), cours quotidiens calculés à partir de plusieurs banques centrales'}. ${curs.length} devises suivies : celles de la BCE, les autres via Frankfurter.</p></div>
-      <div><div class="phead" style="justify-content:space-between"><h3 style="margin:0">Indice du coût de la vie · Montréal</h3><select id="admCpiN" aria-label="Nombre de mois">${[['4','4 derniers mois'],['12','12 derniers mois'],['24','24 derniers mois'],['all','Tout ('+cpiAll.length+' mois)']].map(([v,l])=>`<option value="${v}" ${cpiN===v?'selected':''}>${l}</option>`).join('')}</select></div>
-        <div class="tscroll" style="max-height:300px;overflow-y:auto"><table class="list"><thead><tr><th>Mois</th><th class="r">Indice<br><span class="small muted" style="font-weight:400">2002 = 100</span></th><th class="r">Sur 1 mois</th><th class="r">Sur 12 mois</th></tr></thead><tbody>${cpiRows}</tbody></table></div>
-        <p class="src">Source : Statistique Canada, tableau 18-10-0004-01 (Montréal seulement pour l’instant).</p>
+      <div><div class="phead" style="justify-content:space-between"><h3 style="margin:0">Indice du coût de la vie</h3><select id="admCpiS" aria-label="Série d’indice">${cks.map(k=>`<option value="${esc(k)}" ${k===ck?'selected':''}>${esc(cpiLab(k))}</option>`).join('')}</select><select id="admCpiN" aria-label="Nombre de mois">${[['4','4 derniers mois'],['12','12 derniers mois'],['24','24 derniers mois'],['all','Tout ('+cpiAll.length+' mois)']].map(([v,l])=>`<option value="${v}" ${cpiN===v?'selected':''}>${l}</option>`).join('')}</select></div>
+        <div class="tscroll" style="max-height:300px;overflow-y:auto"><table class="list"><thead><tr><th>Mois</th><th class="r">Indice<br><span class="small muted" style="font-weight:400">${esc(cser.b)}</span></th><th class="r">Sur 1 mois</th><th class="r">Sur 12 mois</th></tr></thead><tbody>${cpiRows}</tbody></table></div>
+        <p class="src">Source : ${cso?.url?`<a href="${esc(cso.url)}" target="_blank" rel="noopener">${esc(cso.long)}</a>`:esc(cso?.long||'')}. ${cks.length} séries d’indices suivies.</p>
+        <details class="small"><summary>Séries en retard ou arrêtées (${lates.length}) · zones sans indice (${sansIndice.length})</summary>
+          <ul style="margin:4px 0;padding-left:18px">${lates.map(k=>`<li>${esc(cpiLab(k))} : dernier indice ${mlabel(H.cpiSer[k].last)} (${lagOf(k)} mois de retard)</li>`).join('')}</ul>
+          <p style="margin:4px 0">Sans indice : ${sansIndice.map(esc).join(', ')}.</p></details>
         <h3 style="margin:10px 0 0">Part géographique · arrêtés importés (derniers)</h3>
         <table class="list"><thead><tr><th>Arrêté</th><th>Publié le</th><th>En vigueur le</th></tr></thead><tbody>
           ${[ARRETES.cur,ARRETES.prev].filter(a=>!(st.noJO&&a===ARRETES.cur)).map(a=>`<tr><td><a href="${LF(a.id)}" target="_blank" rel="noopener">arrêté du ${fmtDay(a.signe)}</a></td><td>${fmtDay(a.publi)}</td><td>${fmtDay(a.effet)}</td></tr>`).join('')}</tbody></table>
@@ -1549,13 +1577,14 @@ V.methodo = ()=>`<section class="view method"><h1>Méthodologie et sources</h1>
   </dl></div>
 
   <div class="panel"><h2>Le coût de la vie : d'où viennent les chiffres</h2>
-  <p style="margin:0">On utilise l'<strong>indice des prix à la consommation</strong> (IPC) publié par l'institut statistique officiel du pays, pour une ville précise. Il mesure l'évolution du prix d'un panier de biens et services (logement, alimentation, transport…). On compare son évolution d'un mois à l'autre, pas son niveau.</p>
-  <p style="margin:0">Une zone d'indemnité regroupe souvent plusieurs villes qui touchent la même indemnité, alors que leurs prix n'évoluent pas pareil. Le site utilise <strong>l'indice de la ville principale de la zone</strong>, indiqué dans le tableau ci-dessous. Si vous vivez dans une autre ville de la zone, l'évolution réelle de vos prix peut être un peu différente.</p>
-  <a class="btn ghost" href="/villes-cout-de-la-vie" style="justify-self:start;text-decoration:none">Voir la ville utilisée pour chaque zone</a>
-  <p class="small muted" style="margin:0">Source : Statistique Canada, IPC mensuel non désaisonnalisé, tableau 18-10-0004-01, publié environ 3 semaines après la fin du mois. Tant que l'indice du mois n'est pas publié, le dernier connu est utilisé (signalé par *).</p></div>
+  <p style="margin:0">On utilise l'<strong>indice des prix à la consommation</strong> (IPC) publié par l'institut statistique officiel du pays, pour une ville ou une région quand il existe, sinon pour le pays entier. Il mesure l'évolution du prix d'un panier de biens et services (logement, alimentation, transport…). On compare son évolution d'un mois à l'autre, pas son niveau.</p>
+  <p style="margin:0">Une zone d'indemnité regroupe souvent plusieurs villes qui touchent la même indemnité, alors que leurs prix n'évoluent pas pareil. Le site utilise <strong>l'indice de la ville principale de la zone</strong> quand il est publié ; pour un pays à une seule zone, l'indice national. Si vous vivez dans une autre ville de la zone, l'évolution réelle de vos prix peut être un peu différente.</p>
+  <p style="margin:0">Quand l'indice utilisé ne correspond pas exactement à la zone (indice du pays entier pour une ville d'un pays à plusieurs zones, indice d'une région, série en retard ou interrompue, historique court), un <strong>avertissement ⚠</strong> s'affiche sous le choix de la zone.</p>
+  <a class="btn ghost" href="/villes-cout-de-la-vie" style="justify-self:start;text-decoration:none">Voir l'indice utilisé pour chaque zone</a>
+  <p class="small muted" style="margin:0">Sources : instituts statistiques officiels (Statistique Canada, BLS, Destatis, ISTAT…) et, pour les indices nationaux, le Fonds monétaire international. Chaque indice garde sa propre base (ex. 2020 = 100) : seule son évolution est utilisée. Tant que l'indice du mois n'est pas publié, le dernier connu est utilisé (signalé par *).</p></div>
 
   <div class="panel"><h2>Quand le coût de la vie n'est pas disponible</h2>
-  <p style="margin:0">L'indice du coût de la vie est difficile à obtenir pour beaucoup de pays. Il est public et gratuit au Canada aujourd'hui, mais ce n'est pas le cas partout : certains pays ne le publient pas par ville, d'autres pas du tout, ou avec des retards importants. Pour certaines zones, il est impossible à récupérer de façon fiable.</p>
+  <p style="margin:0">L'indice du coût de la vie est difficile à obtenir pour certains pays : quelques-uns ne le publient pas du tout, ou avec des retards importants. Pour ces zones (Corée du Nord, Cuba, Érythrée, Taïwan…), il est impossible à récupérer de façon fiable.</p>
   <p class="note" style="margin:0"><strong>Faites preuve de bon sens.</strong> Quand le logo 📊 est grisé, appuyez-vous sur le montant de l'indemnité en devise locale et sur votre connaissance des prix sur place (loyer, courses, transports) pour estimer votre pouvoir d'achat.</p></div>
 
   <div class="panel"><h2>Le pouvoir d'achat à partir des euros</h2>
@@ -1570,7 +1599,7 @@ V.methodo = ()=>`<section class="view method"><h1>Méthodologie et sources</h1>
     <li><strong>Données publiques</strong> : toutes les données affichées et calculées sur ce site proviennent de sources <strong style="text-decoration:underline;text-underline-offset:3px">PUBLIQUES</strong>, gratuites et accessibles à tous.</li>
     <li><strong>Indemnité et part fixe</strong> : arrêtés publiés au Journal officiel et décrets de la fonction publique, via l'open data de la DILA (Licence Ouverte).</li>
     <li><strong>Taux de change</strong> : statistiques de la BCE ; Frankfurter (112 banques centrales) pour les devises que la BCE ne publie pas.</li>
-    <li><strong>Coût de la vie</strong> : adapté de Statistique Canada, tableau 18-10-0004-01. Ceci ne constitue pas une approbation de ce produit par Statistique Canada.</li>
+    <li><strong>Coût de la vie</strong> : instituts statistiques officiels et Fonds monétaire international (liste complète : <a href="/villes-cout-de-la-vie">indice utilisé pour chaque zone</a>). Canada : adapté de Statistique Canada, tableau 18-10-0004-01 ; ceci ne constitue pas une approbation de ce produit par Statistique Canada.</li>
     <li><strong>Mises à jour automatiques</strong> : une tâche planifiée interroge chaque jour ces sources. En cas d'échec, une seule nouvelle tentative par jour, et seulement pendant la période où la donnée est attendue : aucune valeur n'est jamais forcée.
       <ul style="margin:6px 0 0;padding-left:18px;display:grid;gap:4px">
         <li>Arrêtés du Journal officiel (indemnité), chaque jour : <a href="https://echanges.dila.gouv.fr/OPENDATA/JORF/" target="_blank" rel="noopener">open data DILA — JORF</a></li>
@@ -1578,19 +1607,25 @@ V.methodo = ()=>`<section class="view method"><h1>Méthodologie et sources</h1>
         <li>Taux de change, moyennes mensuelles officielles : <a href="https://data-api.ecb.europa.eu/service/data/EXR/M..EUR.SP00.A?format=csvdata&amp;lastNObservations=1" target="_blank" rel="noopener">API BCE (série mensuelle)</a></li>
         <li>Taux de change, cours quotidiens (moyenne provisoire du mois en cours) : <a href="https://data-api.ecb.europa.eu/service/data/EXR/D..EUR.SP00.A?format=csvdata&amp;lastNObservations=1" target="_blank" rel="noopener">API BCE (série quotidienne)</a></li>
         <li>Taux de change des devises non publiées par la BCE : <a href="https://api.frankfurter.dev/v2/rates?base=EUR&amp;quotes=AFN" target="_blank" rel="noopener">API Frankfurter</a> (<a href="https://frankfurter.dev/" target="_blank" rel="noopener">documentation</a>)</li>
-        <li>Coût de la vie (Canada), dès publication mensuelle : <a href="https://www150.statcan.gc.ca/t1/wds/rest/getCubeMetadata" target="_blank" rel="noopener">API Statistique Canada (Web Data Service)</a>, tableau 18-10-0004-01</li>
+        <li>Coût de la vie, dès publication : ${Object.values(H.cpiSrc||{}).map(c=>`<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.nom)}</a>`).join(' · ')}</li>
       </ul></li>
     <li><strong>Valeurs de la communauté</strong> : un volontaire peut librement partager le montant de sa propre indemnité, avec son accord. Le site se contente de collecter ces valeurs pour les rendre publiques, <strong>sans aucune identification personnelle</strong> (ni nom, ni employeur, ni bulletin).</li>
     <li><strong>Barèmes « NE PAS DIFFUSER »</strong> : contrairement à ce que l'on pourrait croire, les barèmes disponibles dans l'espace personnel des VIE n'ont <strong>pas du tout</strong> été utilisés ; les mêmes montants se déduisent entièrement des arrêtés publics. Nous invitons Business France à consacrer son énergie à accompagner soigneusement les volontaires internationaux et à leur offrir une expérience enrichissante, tout en leur garantissant autant leur <strong>sécurité</strong>, immédiate comme à long terme, que leur <strong>bonne santé</strong>, plutôt qu'à s'intéresser à un site qui publie des données publiques, gratuites et accessibles à tous.</li>
   </ul></div></section>`;
-V.indices = ()=>`<section class="view"><div><a href="/methodologie" class="small">← Méthodologie</a></div><h1>Ville utilisée pour le coût de la vie</h1>
-  <p class="muted" style="margin:0;max-width:72ch">Une zone d'indemnité peut regrouper plusieurs villes et leurs banlieues. Le site utilise l'indice des prix de la ville principale de chaque zone.</p>
-  <table class="list fit"><thead><tr><th>Zone d'indemnité</th><th>Villes de la zone</th><th>Indice utilisé</th><th>Autres villes avec un indice publié</th></tr></thead><tbody>
-    <tr><td>Canada — autres villes francophones</td><td>Montréal, Québec, Sherbrooke…</td><td><strong>Montréal</strong></td><td>Québec</td></tr>
-    <tr><td>Canada — Ottawa, Moncton</td><td>Ottawa, Moncton</td><td><strong>Ottawa-Gatineau (partie ontarienne)</strong></td><td>Saint John (N.-B., le plus proche de Moncton)</td></tr>
-    <tr><td>Canada — Toronto et autres villes anglophones</td><td>Toronto, Calgary, Edmonton, Winnipeg, Halifax…</td><td><strong>Toronto</strong></td><td>Calgary, Edmonton, Winnipeg, Halifax, Victoria, Regina, Saskatoon…</td></tr>
-    <tr><td>Canada — Vancouver</td><td>Vancouver</td><td><strong>Vancouver</strong></td><td>—</td></tr></tbody></table>
-  <ul class="small muted" style="margin:0;padding-left:18px;display:grid;gap:4px"><li>Tableau informatif : le coût de la vie n'est suivi aujourd'hui que pour le Canada.</li><li>Source : Statistique Canada, indice des prix à la consommation, tableau 18-10-0004-01.</li></ul></section>`;
+V.indices = ()=>{
+  const NIV={ville:'ville',region:'région',pays:'pays entier'};
+  const rows=[...D.zones].sort((x,y)=>(x.pays===y.pays?zoneLabel(x.z).localeCompare(zoneLabel(y.z),'fr'):x.pays.localeCompare(y.pays,'fr'))).map(x=>{ const c=cpiInfo(x.z), w=cpiWarnings(x.z);
+    const q=(x.z+' '+(c?c.l+' '+c.src.nom:'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+    return `<tr data-q="${esc(q)}"><td>${esc(zoneLabel(x.z))}</td>${c?`<td><strong>${esc(c.l)}</strong><br><span class="small muted">${NIV[c.n]||c.n}${c.b?' · '+esc(c.b):''}</span></td><td>${c.src.url?`<a href="${esc(c.src.url)}" target="_blank" rel="noopener">${esc(c.src.nom)}</a>`:esc(c.src.nom)}</td><td class="num"><strong>${fmtI(c.v.at(-1))}</strong><br><span class="small muted">${mlabel(c.last)}</span></td><td class="small">${w.length?'<span class="late">⚠ '+w.map(esc).join(' · ')+'</span>':'—'}</td>`
+      :'<td class="muted">non disponible</td><td>—</td><td>—</td><td class="small muted">aucun indice officiel accessible</td>'}</tr>`; }).join('');
+  const nOk=D.zones.filter(x=>cpiInfo(x.z)).length, nW=D.zones.filter(x=>cpiWarnings(x.z).length).length;
+  return `<section class="view"><div><a href="/methodologie" class="small">← Méthodologie</a></div><h1>Indice du coût de la vie utilisé pour chaque zone</h1>
+  <p class="muted" style="margin:0;max-width:78ch">Une zone d'indemnité peut regrouper plusieurs villes et leurs banlieues. Le site utilise l'indice des prix de la ville principale de chaque zone quand il est publié, sinon celui de la région ou du pays entier (avertissement ⚠). ${nOk} zones sur ${D.zones.length} ont un indice, dont ${nW} avec un avertissement.</p>
+  <div class="field" style="max-width:360px"><label for="idxQ">Rechercher</label><input type="text" id="idxQ" placeholder="Pays, ville ou source…" autocomplete="off"></div>
+  <div class="tscroll"><table class="list fit" id="idxTab"><thead><tr><th>Zone d'indemnité</th><th>Indice utilisé</th><th>Source</th><th>Dernier indice</th><th>Avertissement</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <ul class="small muted" style="margin:0;padding-left:18px;display:grid;gap:4px"><li>Chaque indice garde la base de sa source (ex. 2020 = 100) : seule son évolution sert au calcul du pouvoir d'achat.</li><li>Villes des États-Unis publiées un mois sur deux : le mois sans indice reprend le dernier indice publié.</li></ul></section>`; };
+document.addEventListener('input',e=>{ if(e.target.id!=='idxQ') return; const n=e.target.value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+  document.querySelectorAll('#idxTab tbody tr').forEach(r=>{ r.hidden=!!n&&!r.dataset.q.includes(n); }); });
 /* ===== Dons pour l'hébergement : coûts réels (factures), compteur depuis le début de l'hébergement ===== */
 const DON_URL=SITE.dons||'', HEBERG=SITE.hebergement;
 V.dons = ()=>{
@@ -1646,7 +1681,7 @@ V.legal = ()=>`<section class="view"><h1>Mentions légales &amp; contact</h1>
   <div class="panel"><h2>Sources et licences</h2><ul style="margin:0;padding-left:18px;display:grid;gap:4px">
     <li><strong>Journal officiel</strong> (DILA, Légifrance) : <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener">Licence Ouverte 2.0</a></li>
     <li><strong>Taux de change</strong> : Banque centrale européenne (réutilisation libre, source citée) ; complément Frankfurter</li>
-    <li><strong>Indices des prix</strong> : Statistique Canada (Licence du gouvernement ouvert — Statistique Canada)</li>
+    <li><strong>Indices des prix</strong> : Statistique Canada (Licence du gouvernement ouvert — Statistique Canada) ; Fonds monétaire international et instituts statistiques nationaux ou régionaux (données publiques, source citée : <a href="/villes-cout-de-la-vie">liste</a>)</li>
     <li><strong>Code du site</strong> : logiciel libre, licence MIT</li>
     <li>Détail des sources et des calculs : <a href="/methodologie">Méthodologie et sources</a></li></ul></div></div>
   <div class="panel"><h2>Données personnelles</h2><ul style="margin:0;padding-left:18px"><li>Aucune donnée vendue ni utilisée à des fins publicitaires. Tout est expliqué dans la page <a href="/confidentialite">Confidentialité</a>.</li></ul></div>
@@ -1691,7 +1726,6 @@ V.confidentialite = ()=>{ let off=false; try{ off=localStorage.getItem('noStats'
 
 /* ---------- Barre d'état du module : fraîcheur des données ---------- */
 const fmtDay = d => { const [y,m,dd]=d.split('-'); return `${dd}/${m}/${y}`; };
-const CPI_SERIES = {'CANADA (AUTRES VILLES)':'Montréal (Québec)','CANADA (OTTAWA, MONCTON)':'Ottawa-Gatineau, partie ontarienne','CANADA (TORONTO)':'Toronto (Ontario)','CANADA (VANCOUVER)':'Vancouver (C.-B.)'};
 // Dernier arrêté trimestriel importé (si celui d'oct. n'est pas encore publié : celui de juil.)
 let ARRETES = {cur:null, prev:null};   // derniers arrêtés trimestriels, fixés au chargement
 const lastArrete = ()=> st.noJO ? ARRETES.prev : ARRETES.cur;
@@ -1715,13 +1749,13 @@ function statusBar(){
   const fxTxt = euro ? 'Zone euro : pas de conversion'
     : !fxLast ? 'Non disponible'
     : `1 € = ${fmt(fxLast.fx,4)} ${curLabel(dev)} · ${fxPeriod(fxLast)}${fxLate?` — ⚠ ${fxMiss.map(m=>m===CURRENT_MONTH?'cours de '+mlabel(m)+' non récupérés':'moyenne '+deM(m)+' non récupérée').join(', ')}`:''}`;
-  const city=CPI_SERIES[z], cl=city?D.cpiLast[city]:null;
+  const cc=cpiInfo(z), cl=cc?{m:cc.last,pub:cc.pub}:null, cw=cpiWarnings(z);
   const cpiLastRow=[...rows].reverse().find(r=>r.cpi!=null);
   const cpiMiss=rows.filter(r=>r.cpi==null&&cpiLastRow&&r.m>cpiLastRow.m&&cpiKind(r.m)==='miss').map(r=>r.m);
-  const cpiLate=!!cl && cpiMiss.length>0;
+  const cpiLate=!!cl && (cpiMiss.length>0||nbMois(cc.last,H.months.at(-2))>=CPI_RETARD);
   const cpiTxt = !cl ? 'Non disponible pour cette zone'
-    : cpiLate ? `${mlabel(cpiLastRow.m)} (${(CPI_CITIES[z]||[''])[0]}) — ⚠ ${cpiMiss.map(m=>'indice '+deM(m)+' (publié mi-'+MONTHS_FR[(+m.slice(5))%12]+') non récupéré').join(', ')}`
-    : `${mlabel(cl.m)} · publié le ${fmtDay(cl.pub)} (${(CPI_CITIES[z]||[''])[0]})`;
+    : cpiLate&&cpiMiss.length ? `${mlabel(cpiLastRow.m)} (${esc(cc.l)}) — ⚠ ${cpiMiss.map(m=>'indice '+deM(m)+' non récupéré').join(', ')}`
+    : `${mlabel(cl.m)} · collecté le ${fmtDay(cl.pub)} (${esc(cc.l)}, ${esc(cc.src.nom)})${cw.length?' — ⚠ '+cw.map(esc).join(' · '):''}`;
   // Barre compacte : une pastille par donnée (point vert = à jour, orange = valeur communautaire, rouge = manquante) ;
   // le texte complet est dans l'infobulle de chaque pastille, et tout le détail sous « Détails »
   const indSt = missing?'bad':qRow?.community?'mid':'ok';
@@ -1739,7 +1773,7 @@ function statusBar(){
     ${pill('Aujourd\'hui',todayHtml,'none',todayTip)}
     ${pill('Indemnité',d1(lastValQ),indSt,indTip)}
     ${euro?pill('Change','zone euro','none',''):pill(`Taux ${dev}`,fxLast?fmt(fxLast.fx,4):'—',fxLate?'bad':'ok',fxTxt)}
-    ${cl?pill('Indice coût de la vie · '+esc((CPI_CITIES[z]||[''])[0]),mlabel(cpiLastRow.m),cpiLate?'bad':'ok',cpiTxt):pill('Indice coût de la vie','non suivi pour cette zone','none','Coût de la vie non disponible pour cette zone.')}
+    ${cl&&cpiLastRow?pill('Indice coût de la vie · '+esc(cc.l),mlabel(cpiLastRow.m),cpiLate?'bad':cw.length?'mid':'ok',cpiTxt):pill('Indice coût de la vie','non suivi pour cette zone','none','Coût de la vie non disponible pour cette zone.')}
     <button type="button" class="link" id="sbToggle" aria-expanded="${!!st.sbOpen}">${st.sbOpen?'Masquer':'Détails'}</button></div>`;
   if(!st.sbOpen) return bar;
   // Détail : indemnité (tableau), chaque devise (dernier cours au jour près + valeur), chaque indice de ville (valeur)
@@ -1752,14 +1786,10 @@ function statusBar(){
     const day = hasCur ? fmtDay(H.prov.to) : fail ? `<span class="late">⚠ aucun cours depuis le 01/${CURRENT_MONTH.slice(5)}/${CURRENT_MONTH.slice(0,4)}</span>` : '<span class="muted">moyenne mensuelle seulement</span>';
     const v = hasCur ? arr[iCur] : (lo!=null?arr[lo]:null), per = hasCur ? provRange() : (lo!=null?'moyenne '+deM(H.months[lo]):'—');
     return `<tr class="${c===dev?'cur':''}"><td>${c}${c===dev?' <span class="small muted">(zone choisie)</span>':''}</td><td>${day}</td><td class="r num">${v==null?'—':fmt(v,4)}</td><td class="small">${per}</td><td>${src}</td></tr>`; }).join('');
-  const cpiRows=Object.entries(D.cpiLast).map(([n,v])=>{
-    // État réel de chaque ville (panne comprise) : dernier indice effectivement récupéré
-    const zk=Object.keys(CPI_SERIES).find(k=>CPI_SERIES[k]===n), sr=zk?seriesFor(zk):null, lr=sr?[...sr].reverse().find(r=>r.cpi!=null):null;
-    const cur = zk===z ? 'cur' : '';
-    if(lr&&lr.m<v.m){ const ms=sr.filter(r=>r.m>lr.m&&r.cpi==null&&cpiKind(r.m)==='miss').map(r=>mlabel(r.m)).join(', ');
-      return `<tr class="${cur}"><td>${esc(n)}</td><td class="late">${mlabel(lr.m)} — ⚠ ${ms} non récupéré</td><td class="r num">${fmt(lr.cpi,1)}</td><td>—</td><td>nouvel essai demain</td></tr>`; }
-    const [y,m]=v.m.split('-').map(Number); const nx=m===12?`${y+1}-01`:`${y}-${String(m+1).padStart(2,'0')}`;
-    return `<tr class="${cur}"><td>${esc(n)}${cur?' <span class="small muted">(zone choisie)</span>':''}</td><td>${mlabel(v.m)}</td><td class="r num">${lr?fmt(lr.cpi,1):'—'}</td><td>${fmtDay(v.pub)}</td><td>${mlabel(nx)} (vers le 20/${String((m+1)%12+1).padStart(2,'0')})</td></tr>`; }).join('');
+  // Indice de la zone choisie (le détail de toutes les zones est sur la page « Indice utilisé pour chaque zone »)
+  const cpiRows = !cc ? '<tr><td colspan="5" class="muted">Pas d’indice du coût de la vie pour cette zone.</td></tr>' : (()=>{
+    const lr=cpiLastRow, miss=lr&&lr.m<cc.last, nx=(()=>{const [y,m]=cc.last.split('-').map(Number); return m===12?`${y+1}-01`:`${y}-${String(m+1).padStart(2,'0')}`})();
+    return `<tr class="cur"><td>${esc(cc.l)}<br><span class="small muted">${esc(cc.src.nom)}</span></td><td class="${miss?'late':''}">${lr?mlabel(lr.m):'—'}${miss?' — ⚠ non récupéré':''}</td><td class="r num">${lr?fmt(lr.cpi,lr.cpi<1e4?1:0):'—'}<br><span class="small muted">${esc(cc.b)}</span></td><td>${fmtDay(cc.pub)}</td><td>${cw.length?'<span class="late small">⚠ '+cw.map(esc).join(' · ')+'</span>':mlabel(nx)}</td></tr>`; })();
   // Indemnité de la zone choisie : part géographique (dernier arrêté) et part fixe (décrets), dates et liens
   const la=lastArrete(), cr=[...rows].reverse().find(r=>r.total!=null), nextQ=(()=>{const [y,m]=qs.split('-').map(Number); return m===10?`${y+1}-01`:`${y}-${String(m+3).padStart(2,'0')}`})();
   const indRows = `
@@ -1773,8 +1803,8 @@ function statusBar(){
       <div class="tscroll"><table class="list"><thead><tr><th></th><th class="r">Montant</th><th>En vigueur le</th><th>Publié le</th><th>Source</th></tr></thead><tbody>${indRows}</tbody></table></div></div>
     <div><h3>Taux de change (${curOrder.length} devises)</h3>
       <div class="tscroll" style="max-height:260px;overflow-y:auto"><table class="list"><thead><tr><th>Devise</th><th>Dernier cours récupéré</th><th class="r">1 € =</th><th>Moyenne utilisée</th><th>Source</th></tr></thead><tbody>${fxRows}</tbody></table></div></div>
-    <div><h3>Indice du coût de la vie (par ville)</h3>
-      <div class="tscroll"><table class="list"><thead><tr><th>Ville</th><th>Dernier indice</th><th class="r">Valeur (2002 = 100)</th><th>Publié le</th><th>Prochain attendu</th></tr></thead><tbody>${cpiRows}</tbody></table></div></div></div>`;
+    <div><h3>Indice du coût de la vie (zone choisie) · <a href="/villes-cout-de-la-vie" class="small">toutes les zones</a></h3>
+      <div class="tscroll"><table class="list"><thead><tr><th>Indice</th><th>Dernier indice</th><th class="r">Valeur</th><th>Collecté le</th><th>Prochain attendu</th></tr></thead><tbody>${cpiRows}</tbody></table></div></div></div>`;
 }
 document.addEventListener('click',e=>{ if(e.target.closest('#sbToggle')){ st.sbOpen=!st.sbOpen; $('#statusbar').innerHTML=statusBar(); } });
 
@@ -1922,6 +1952,7 @@ document.addEventListener('change',e=>{
   if(['afType','afZone','afEff','afSt'].includes(e.target.id)){ st.af={...(st.af||{}), [{afType:'type',afZone:'z',afEff:'eff',afSt:'s'}[e.target.id]]: e.target.value||undefined}; render(); }
   if(['hfType','hfZone','hfOrig','hfChk','hfN'].includes(e.target.id)){ const k={hfType:'t',hfZone:'z',hfOrig:'o',hfChk:'c',hfN:'n'}[e.target.id]; st.hf={...(st.hf||{}), [k]: e.target.value||undefined}; if(k==='t') delete st.hf.z; histFilter(); }
   if(e.target.id==='admCpiN'){ st.cpiN=e.target.value; render(); }
+  if(e.target.id==='admCpiS'){ st.admCpi=e.target.value; render(); }
   const AK={apType:'type'}; if(AK[e.target.id]){ apiFilters()[AK[e.target.id]]=e.target.value||undefined; apiSave(); render(); }
   if(e.target.id==='apDays'){ apiFilters().days=e.target.value; apiSave(); journalReload(); }
   if(e.target.id==='apFail'){ apiFilters().fail=e.target.checked||undefined; apiSave(); render(); }
@@ -1937,7 +1968,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='stP'){ st.stP=e.target.value; render(); }
   if(e.target.id==='hA'||e.target.id==='hB'){ st[e.target.id]=e.target.value; render(); }
   if(e.target.id==='cmpV') trackEvent('Comparaison : valeur choisie',{valeur:e.target.value});
-  if(['cmpV','cmpM','cmpN','cmpA','cmpB'].includes(e.target.id)){ st[e.target.id.replace('cmp','cmp')]=e.target.value; if(e.target.id!=='cmpM'&&e.target.id!=='cmpN') st.cmpSelManual=false; if(e.target.id==='cmpV') st.cmpM=null;
+  if(['cmpV','cmpM','cmpN','cmpA','cmpB','cmpE'].includes(e.target.id)){ st[e.target.id.replace('cmp','cmp')]=e.target.value; if(e.target.id!=='cmpM'&&e.target.id!=='cmpN') st.cmpSelManual=false; if(e.target.id==='cmpV') st.cmpM=null;
     if(e.target.id==='cmpA'||e.target.id==='cmpB') cmpDrawChart(); else render(); }
   if(e.target.dataset&&e.target.dataset.cmpz){ const s=new Set(st.cmpSel||[]); e.target.checked?s.add(e.target.dataset.cmpz):s.delete(e.target.dataset.cmpz); st.cmpSel=[...s]; st.cmpSelManual=true; cmpDrawChart(false); }
   if(e.target.id==='ps'){ st.ps=e.target.value; render(); }

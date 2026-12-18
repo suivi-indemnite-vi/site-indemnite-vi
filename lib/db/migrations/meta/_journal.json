@@ -29,6 +29,20 @@
       "when": 1796351382724,
       "tag": "0003_saisie_taux",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797555177506,
+      "tag": "0004_cout_vie_toutes_zones",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797556964686,
+      "tag": "0005_valeurs_tres_grandes",
+      "breakpoints": true
     }
   ]
 }

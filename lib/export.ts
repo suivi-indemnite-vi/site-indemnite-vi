@@ -5,6 +5,7 @@
 import { asc, gte } from 'drizzle-orm';
 import { getDb, schema } from './db';
 import { quarterStart } from './format';
+import { SOURCES, serieDeZone, serieParCle } from './collect/series-prix';
 
 const CANADA: Record<string, string> = {
   'CANADA (AUTRES VILLES)': 'Montréal et villes francophones',
@@ -144,6 +145,25 @@ export async function buildExports() {
     .map((r: any) => ({ z: r.zone, pays: paysOf.get(r.zone), geo: Number(r.montant), st: r.statut, dev: devOf.get(r.zone) }));
   const cpiLast: Record<string, { m: string; pub: string }> = {};
   for (const r of cpi) cpiLast[r.serie] = { m: r.mois, pub: ds(r.publieLe) };
+
+  // Coût de la vie de toutes les zones : séries d'indices (une par ville, région ou pays) et série utilisée par chaque zone
+  const cpiBySerie = new Map<string, any[]>();
+  for (const r of cpi) { if (!cpiBySerie.has(r.zone)) cpiBySerie.set(r.zone, []); cpiBySerie.get(r.zone)!.push(r); }
+  const cpiSer: Record<string, any> = {};
+  for (const [k, rs] of cpiBySerie) {
+    const def = serieParCle(k); if (!def) continue;   // série qui n'est plus utilisée (ex. ancienne série nationale du Canada)
+    const by = new Map<string, number>(rs.map((r: any) => [r.mois, Number(r.indice)])), first = months.findIndex((m) => by.has(m));
+    if (first < 0) continue;
+    const lastM = months.filter((m) => by.has(m)).at(-1)!, lastRow = rs.filter((r: any) => r.source !== 'saisie admin').at(-1) ?? rs.at(-1);
+    const base = /\(([^()]*= 100)\)/.exec(String(lastRow.source))?.[1] ?? '';
+    cpiSer[k] = { l: def.lib, n: def.niv, s: def.src, b: base, f: months[first], last: lastM, pub: ds(lastRow.publieLe),
+      v: months.slice(first, months.indexOf(lastM) + 1).map((m) => (by.has(m) ? Number(by.get(m)!.toPrecision(7)) : null)) };
+  }
+  const nbZones = new Map<string, number>(); for (const z of zonesT) nbZones.set(z.pays, (nbZones.get(z.pays) ?? 0) + 1);
+  const cpiOf: Record<string, { k: string; a?: string }> = {};
+  for (const z of zonesT) { const l = serieDeZone(z.zone, z.pays, (nbZones.get(z.pays) ?? 0) > 1); if (l.cle && cpiSer[l.cle]) cpiOf[z.zone] = l.avert ? { k: l.cle, a: l.avert } : { k: l.cle }; }
+  const cpiSrc = Object.fromEntries(Object.entries(SOURCES).map(([k, v]) => [k, { nom: v.nom, long: v.long, url: v.url }]));
+  Object.assign(histo, { cpiSer, cpiOf, cpiSrc });
 
   const data = { generated: new Date().toISOString().slice(0, 10), canada, zones: zonesNow, cpiLast, currentPeriod: curQ };
   cache = { at: Date.now(), data, histo };
