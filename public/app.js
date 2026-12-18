@@ -297,6 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.14.6', d:'', items:['Comparaison de l’épargne : le symbole ⚠ apparaît pour toutes les zones à surveiller (comme dans le simulateur) et une bulle explique le problème de chaque pays au survol ou au toucher', 'Espace admin : nouveau module « Épargne en VI » pour contrôler les estimations (zones sans estimation, estimations à surveiller, fraîcheur des sources, fréquentation)']},
   {v:'1.14.5', d:'', items:['Résultats (Monde et Par pays) : la proportion de VIE et de VIA est affichée dans les chiffres clés, sur la carte (infobulle et donnée « Part de VIA »), dans le classement des pays, le tableau des zones et l’évolution dans le temps']},
   {v:'1.14.4', d:'', items:['Résultats : le graphique « Évolution dans le temps » peut aussi s’afficher mois par mois (36 derniers mois), en plus de l’affichage par année']},
   {v:'1.14.3', d:'', items:['Questionnaire Témoignages : seules les zones d’indemnité en vigueur sont proposées ; la date de fin du VI est obligatoire (fin prévue si le VI est en cours)', 'Quartiers : les 7 plus choisis sont proposés, les autres s’ouvrent avec « Voir plus », rangés par ordre alphabétique dans un cadre à faire défiler, et la liste se filtre pendant la saisie', 'Résultats : l’estimation affichée à côté du budget est présentée comme une estimation à partir de sources de données publiques', 'Résultats : nouveau graphique « Évolution dans le temps » (satisfaction, indemnité adaptée, part qui épargne, loyer médian…), année par année, pour le monde, un pays ou une zone', 'Page Par pays : bloc « Quartiers les plus cités » avec choix de la zone d’indemnité et classement des quartiers', 'Affichage : retours à la ligne revus (libellés équilibrés sur deux lignes, repère « monde » placé sous le libellé, plus de mot isolé en fin de paragraphe)', 'Espace admin Témoignages : présentation simplifiée en trois onglets (témoignages à relire, tableau des réponses avec détail, quartiers à retirer en un clic)']},
@@ -1342,6 +1343,7 @@ const adminLogin = ()=>`<section class="view"><h1>Espace administrateur</h1>
 // Modules administrables (même liste que l'accueil). Pour l'instant, un admin a accès à tous les modules.
 const ADMIN_MODULES=[
   {id:'admin-pouvoir', t:'Pouvoir d’achat VI', d:'Valeurs de l’indemnité, propositions de la communauté, journal des requêtes, historique des modifications, données collectées.'},
+  {id:'admin-epargne', t:'Épargne en VI', d:'Contrôle des estimations de dépenses : zones sans estimation, estimations à surveiller, fraîcheur des sources, fréquentation du module.'},
   {id:'admin-temoignages', t:'Témoignages de VI', d:'Réponses au questionnaire, témoignages libres à relire avant publication, quartiers proposés.'},
   ...['Fiscalité du VI','Logement en VI et remboursement par l\'entreprise','Remboursement des frais de bagages et transports en VI','Assurance santé en VI','Fin de VI','Carte du monde des VI'].map(t=>({t}))];
 const adminHead=(title,back)=>`<div class="toolbar" style="justify-content:space-between;align-items:flex-end"><div>${back?'<a href="/#admin" class="small">← Tous les modules (administration)</a>':''}<h1 style="margin:${back?'4px':'0'} 0 0">${title}</h1></div><button class="btn ghost" type="button" id="logout">Se déconnecter</button></div>`;
@@ -1367,7 +1369,7 @@ V.admin = ()=>{
   <span class="eyebrow">Modules du site</span>
   <section class="cards" aria-label="Modules à administrer">
     ${ADMIN_MODULES.map(m=>m.id?`<a class="mod on" href="#${m.id}"><h3>${m.t}</h3><span class="muted small">${m.d}</span>
-      <span style="display:flex;gap:6px;flex-wrap:wrap">${m.id==='admin-temoignages'?(badge(nTem,'témoignage(s) à relire','mid')||'<span class="pill ok">✓ rien à traiter</span>'):`${badge(nFail,'requête(s) en échec','bad')}${badge(nRef,'valeur(s) refusée(s)','bad')}${badge(nProp,'proposition(s) en attente','mid')}${!nFail&&!nRef&&!nProp?'<span class="pill ok">✓ rien à traiter</span>':''}`}</span></a>`
+      <span style="display:flex;gap:6px;flex-wrap:wrap">${m.id==='admin-epargne'?epAdmBadge():m.id==='admin-temoignages'?(badge(nTem,'témoignage(s) à relire','mid')||'<span class="pill ok">✓ rien à traiter</span>'):`${badge(nFail,'requête(s) en échec','bad')}${badge(nRef,'valeur(s) refusée(s)','bad')}${badge(nProp,'proposition(s) en attente','mid')}${!nFail&&!nRef&&!nProp?'<span class="pill ok">✓ rien à traiter</span>':''}`}</span></a>`
       :`<div class="mod off" aria-disabled="true"><span class="badge">🚧 Bientôt disponible</span><h3>${m.t}</h3></div>`).join('')}
   </section>
   <ul class="small muted" style="margin:0;padding-left:18px"><li>Chaque module a son propre espace d’administration.</li><li>Plus tard : des comptes limités à certains modules (ex. un modérateur pour un seul module).</li></ul></section>`;
@@ -1414,8 +1416,8 @@ function loadStats(p){
   if(st.statsData[p]!==undefined) return;
   st.statsData[p]=null;   // en cours
   fetch('/api/admin/stats?period='+encodeURIComponent(p),{credentials:'same-origin'})
-    .then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{ st.statsData[p]=d; if(location.hash==='#admin-stats') render(); })
-    .catch(()=>{ st.statsData[p]={indisponible:true}; if(location.hash==='#admin-stats') render(); });
+    .then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{ st.statsData[p]=d; if(location.hash==='#admin-stats'||location.hash==='#admin-epargne') render(); })
+    .catch(()=>{ st.statsData[p]={indisponible:true}; if(location.hash==='#admin-stats'||location.hash==='#admin-epargne') render(); });
 }
 const statsDur=s=>{ if(s==null||!isFinite(s)) return '—'; const m=Math.floor(s/60), r=Math.round(s%60); return m?`${m} min ${String(r).padStart(2,'0')} s`:`${r} s`; };
 function statsTable(rows,head,emptyMsg){
@@ -2048,6 +2050,11 @@ const EP_TRI={ep:['Épargne par mois',o=>o.ep], taux:['Part de l’indemnité é
 const epFmtTri=(k,v)=>v==null?'—':k==='taux'?fmt(v*100,0)+' %':ep0(v)+' €';
 const EP_COLS=[['zone','Zone',o=>zoneLabel(o.z)],['ind','Indemnité',o=>o.ind],['dep','Dépenses estimées',o=>o.tot],['ep','Épargne par mois',o=>o.ep],['taux','Part épargnée',o=>o.taux],['an','Sur 12 mois',o=>o.ep*12]];
 // Case « logement pris en charge à 100 % » : plus de loyer ni de charges, indemnité géographique réduite de 20 %
+function epWarns(o){ const w=[];
+  if(o.prec==='repli') w.push(`pas de donnée de prix fiable : estimation reprise d’un pays voisin (${titleCase(o.voisin||'')})`);
+  if(o.why) w.push(`estimation non mise à jour depuis ${o.an} (${o.why})`);
+  cpiWarnings(EP.pays[o.pays]?.ipc||o.z).forEach(x=>w.push(x.charAt(0).toLowerCase()+x.slice(1)));
+  return w; }
 function epRows(){ const lg=!!st.epLog; return Object.values(epEstimates()).map(o=>{ const ind=lg&&o.geo!=null?o.ind-EP_ABAT*o.geo:o.ind, tot=lg?o.tot-o.e.log:o.tot;
   return {...o, ind, tot, ep:ind-tot, taux:ind?(ind-tot)/ind:null}; }); }
 V['epargne-pays']=()=>{
@@ -2073,12 +2080,9 @@ function epTable(){
   const all=epRows().sort((a,b)=>{ const x=f(a), y=f(b); if(x==null||y==null) return (x==null)-(y==null);
     const d=typeof x==='string'?x.localeCompare(y,'fr'):x-y; return so.asc?d:-d; });
   const rows=all.map((o,i)=>({...o,rang:i+1})).filter(o=>!q||o.z.includes(q)||o.pays.includes(q));
-  const ic=o=>{ const w=[];
-    if(o.prec==='repli') w.push(`pas de donnée de prix fiable : estimation reprise d’un pays voisin (${titleCase(o.voisin||'')})`);
-    if(o.why) w.push(`estimation non mise à jour depuis ${o.an} (${o.why})`);
-    cpiWarnings(EP.pays[o.pays]?.ipc||o.z).forEach(x=>w.push(x.charAt(0).toLowerCase()+x.slice(1)));
-    if(w.length){ const t='Estimation moins précise : '+w.join(' ; ')+'.'; return ` <span class="eptip" tabindex="0" role="img" aria-label="${esc(t)}" title="${esc(t)}">⚠</span>`; }
-    return o.prec==='general'?' <span class="eptip" tabindex="0" title="Niveau général des prix du pays (pas de détail par poste)" aria-label="Niveau général des prix du pays">≈</span>':''; };
+  const ic=o=>{ const w=epWarns(o);
+    if(w.length){ const t='Estimation moins précise : '+w.join(' ; ')+'.'; return ` <span class="eptip" tabindex="0" role="img" aria-label="${esc(t)}" data-tip="${esc(t)}">⚠</span>`; }
+    return o.prec==='general'?' <span class="eptip" tabindex="0" role="img" data-tip="Niveau général des prix du pays (pas de détail par poste)." aria-label="Niveau général des prix du pays (pas de détail par poste)">≈</span>':''; };
   const th=([k,l])=>{ const on=k===so.k; return `<th class="${k==='zone'?'':'r'}" aria-sort="${on?(so.asc?'ascending':'descending'):'none'}"><button type="button" class="linkbtn epsort" data-epsort="${k}" title="Trier selon cette colonne">${l}${on?(so.asc?' ▲':' ▼'):''}</button></th>`; };
   const ti=$('#epTabTitle'); if(ti) ti.textContent=`Classement · ${col[1]} (${so.asc?'croissant':'décroissant'})`;
   box.innerHTML=`<div class="tscroll cmptab"><table class="list"><thead><tr><th class="r">#</th>${EP_COLS.map(th).join('')}</tr></thead><tbody>
@@ -2599,6 +2603,39 @@ document.addEventListener('change',e=>{ const t=e.target;
 document.addEventListener('input',e=>{ if(e.target.id==='tfQuartier') temQFiltre(); if(e.target.id==='tfTexte'){ const c=$('#tfCount'); if(c) c.textContent=`${e.target.value.length} / ${TEM_TEXTE_MAX} caractères`; } });
 
 /* ---------- Espace admin : témoignages à relire, réponses reçues, quartiers ---------- */
+/* ---------- Administration · Épargne en VI (contrôle, lecture seule) ---------- */
+function epAdmEtat(){ if(!EP||!H) return null;
+  const est=epEstimates(), cur=cmpData().zones.filter(Z=>epRow(Z)), sans=cur.filter(Z=>!est[Z.z]);
+  const warn=Object.values(est).map(o=>({o,w:epWarns(o)})).filter(x=>x.w.length);
+  return {est, cur, sans, warn, nWhy:warn.filter(x=>x.o.why).length}; }
+function epAdmBadge(){ const e=epAdmEtat(); if(!e) return '<span class="pill">chargement…</span>';
+  return e.sans.length?`<span class="pill bad">${e.sans.length} zone(s) sans estimation</span>`:`<span class="pill ok">✓ toutes les zones estimées</span>${e.nWhy?`<span class="pill mid">${e.nWhy} estimation(s) non mise(s) à jour</span>`:''}`; }
+V['admin-epargne']=()=>{
+  if(!st.admin) return adminLogin();
+  const e=epAdmEtat(); if(!e) return `<section class="view">${adminHead('Administration · Épargne en VI',true)}<p class="muted">Chargement des estimations…</p></section>`;
+  loadStats('30d'); const sd=st.statsData['30d'], pg=sd&&!sd.indisponible&&sd.pages?sd.pages.filter(r=>/epargne/.test(r.x)):null;
+  const kpi=(l,v,sub,c)=>`<div class="tkpi"><b class="num ${c||''}">${v}</b><span class="small"><strong>${l}</strong>${sub?`<br><span class="muted">${sub}</span>`:''}</span></div>`;
+  const nP=Object.keys(EP.pays).length, prec=k=>Object.values(EP.pays).filter(P=>P.prec===k).length;
+  const warn=[...e.warn].sort((a,b)=>b.w.length-a.w.length||a.o.z.localeCompare(b.o.z));
+  return `<section class="view">${adminHead('Administration · Épargne en VI',true)}
+  <p class="muted" style="margin:0">Le module ne garde aucune saisie des visiteurs : cet espace sert seulement à contrôler les estimations de dépenses, calculées à partir des sources publiques. Rien ne s’y modifie à la main.</p>
+  <div class="tkpis">${kpi('Zones en vigueur estimées',`${e.cur.length-e.sans.length} / ${e.cur.length}`,'zones avec une indemnité ces 6 derniers mois',e.sans.length?'down':'up')}
+    ${kpi('Estimations à surveiller',warn.length,'zones signalées par ⚠ dans la comparaison')}
+    ${kpi('Non mises à jour',e.nWhy,`estimation restée au niveau de ${EP.annee}`,e.nWhy?'down':'')}
+    ${kpi('Pays couverts',nP,`${prec('poste')} par poste · ${prec('general')} niveau général · ${prec('repli')} pays voisin`)}</div>
+  <div class="panel"><h2>Zones sans estimation</h2>${e.sans.length?`<p class="small" style="margin:0 0 6px">Ces zones ont une indemnité mais aucun pays correspondant dans les estimations : elles n’apparaissent ni dans le simulateur ni dans la comparaison. Relancer le calcul des estimations après avoir ajouté le pays.</p><ul>${e.sans.map(Z=>`<li>${esc(zoneLabel(Z.z))} <span class="muted small">(pays : ${esc(titleCase(Z.pays))})</span></li>`).join('')}</ul>`:'<p class="small muted" style="margin:0">✓ Aucune : toutes les zones en vigueur ont une estimation.</p>'}</div>
+  <div class="panel"><h2>Estimations à surveiller (${warn.length})</h2>
+    <p class="small muted" style="margin:0 0 6px">Si le nombre d’estimations non mises à jour augmente, relancer le calcul des estimations avec des sources plus récentes.</p>
+    <div class="tscroll"><table class="list"><thead><tr><th>Zone</th><th class="r">Dépenses estimées</th><th>Raison</th></tr></thead><tbody>
+    ${warn.map(({o,w})=>`<tr><td>${esc(zoneLabel(o.z))}</td><td class="r num">${fmt(o.tot,0)} €</td><td class="small">${w.map(esc).join(' ; ')}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="panel"><h2>Fraîcheur des sources</h2><ul class="small" style="margin:0">
+    <li>Prix par pays : Banque mondiale, programme de comparaison internationale, relevé de <strong>${EP.annee}</strong> (repli : relevé de 2017 ou niveau général des prix).</li>
+    <li>Base France : INSEE, enquête Budget de famille 2017 (moins de 25 ans), portée en ${EP.annee} avec l’indice des prix Eurostat.</li>
+    <li>Mise à jour automatique dans le navigateur : indice des prix de chaque zone et taux de change du site (dernier mois : ${mlabel(CURRENT_MONTH)}).</li>
+    <li><strong>À faire</strong> quand la Banque mondiale publie le relevé suivant : relancer le calcul des estimations et vérifier cette page.</li></ul></div>
+  <div class="panel"><h2>Fréquentation du module (30 derniers jours)</h2>${sd==null?'<p class="small muted" style="margin:0">Chargement…</p>':statsTable(pg,['Page','Pages vues'],sd.indisponible?'Statistiques indisponibles.':'Aucune visite des pages Épargne sur cette période.')}</div>
+  </section>`;
+};
 V['admin-temoignages']=()=>{
   if(!st.admin) return adminLogin();
   temStore.adminCharger(); const d=st.temAdm, all=Array.isArray(d)?d:[], tab=['textes','reponses','quartiers'].includes(st.temTab)?st.temTab:'textes';
@@ -2662,7 +2699,7 @@ function render(){
   const inModule=['remuneration','historique','pays','comparaison','proposer','methodo','indices'].includes(view), inEp=view.startsWith('epargne'), inTem=view.startsWith('temoignages');
   st.vue=view; epNav(inEp,inTem);
   $('#modnav').hidden=!(inModule||inEp||inTem); const mb=$('#menuBtn'); if(mb){ mb.hidden=!(inModule||inEp||inTem); mb.setAttribute('aria-expanded','false'); } document.body.classList.remove('menu-open');
-  const mn=inModule?'Pouvoir d’achat VI':inEp?'Épargne en VI':inTem?'Témoignages de VI':view==='admin-temoignages'?'Administration · Témoignages':view==='admin-pouvoir'?'Administration · Pouvoir d’achat VI':view==='admin-stats'?'Administration · Statistiques':view==='admin-messages'?'Administration · Messages':view==='admin-certificats'?'Administration · Certificats https':view==='admin'?'Administration':view==='roadmap'?'Nouveautés et feuille de route':view==='dons'?'Dons pour l’hébergement':'';
+  const mn=inModule?'Pouvoir d’achat VI':inEp?'Épargne en VI':inTem?'Témoignages de VI':view==='admin-temoignages'?'Administration · Témoignages':view==='admin-epargne'?'Administration · Épargne en VI':view==='admin-pouvoir'?'Administration · Pouvoir d’achat VI':view==='admin-stats'?'Administration · Statistiques':view==='admin-messages'?'Administration · Messages':view==='admin-certificats'?'Administration · Certificats https':view==='admin'?'Administration':view==='roadmap'?'Nouveautés et feuille de route':view==='dons'?'Dons pour l’hébergement':'';
   $('#modname').textContent=mn; $('#modname').hidden=!mn;
   $('#statusbar').innerHTML = inModule ? statusBar() : '';
   const navView = view==='indices' ? 'methodo' : view;   // le tableau des villes fait partie de la Méthodologie
@@ -2674,6 +2711,13 @@ function render(){
   document.title=(view==='accueil'?SITE.nom+' · '+(SITE.sousTitre||''):(PAGE_NOMS[view]||'Administration')+' · '+SITE.nom);
   trackPage(view);
 }
+function tipShow(el){ let b=document.getElementById('tipbox'); if(!b){ b=document.createElement('div'); b.id='tipbox'; b.setAttribute('role','tooltip'); document.body.appendChild(b); }
+  b.textContent=el.dataset.tip; b.hidden=false; const r=el.getBoundingClientRect(), w=b.offsetWidth, h=b.offsetHeight;
+  b.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px'; b.style.top=(r.top-h-8<8?r.bottom+8:r.top-h-8)+'px'; }
+function tipHide(){ const b=document.getElementById('tipbox'); if(b) b.hidden=true; }
+document.addEventListener('mouseover',e=>{ const t=e.target.closest?.('[data-tip]'); t?tipShow(t):tipHide(); });
+document.addEventListener('focusin',e=>{ const t=e.target.closest?.('[data-tip]'); t?tipShow(t):tipHide(); });
+document.addEventListener('scroll',tipHide,true);
 window.addEventListener('hashchange',()=>{normaliserAdresse();st.drawer=null;window.scrollTo(0,0);render();});
 window.addEventListener('popstate',()=>{st.drawer=null;render();});
 document.addEventListener('click',e=>{
