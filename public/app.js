@@ -297,6 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.14.7', d:'', items:['Espace admin : un échec marqué « vu » dans le journal des requêtes n’est plus compté dans le badge « requête(s) en échec » de l’accueil de l’espace admin']},
   {v:'1.14.6', d:'', items:['Comparaison de l’épargne : le symbole ⚠ apparaît pour toutes les zones à surveiller (comme dans le simulateur) et une bulle explique le problème de chaque pays au survol ou au toucher', 'Espace admin : nouveau module « Épargne en VI » pour contrôler les estimations (zones sans estimation, estimations à surveiller, fraîcheur des sources, fréquentation)']},
   {v:'1.14.5', d:'', items:['Résultats (Monde et Par pays) : la proportion de VIE et de VIA est affichée dans les chiffres clés, sur la carte (infobulle et donnée « Part de VIA »), dans le classement des pays, le tableau des zones et l’évolution dans le temps']},
   {v:'1.14.4', d:'', items:['Résultats : le graphique « Évolution dans le temps » peut aussi s’afficher mois par mois (36 derniers mois), en plus de l’affichage par année']},
@@ -1350,7 +1351,7 @@ const adminHead=(title,back)=>`<div class="toolbar" style="justify-content:space
 V.admin = ()=>{
   if(!st.admin) return adminLogin();
   initProposals(); initHist();
-  const nFail=JL?new Set(JL.entries.filter(e=>e.status==='fail'||(e.rej&&e.rej.length)).map(e=>e.id)).size:0;
+  const nFail=JL?new Set(JL.entries.filter(e=>!e.seen&&(e.status==='fail'||(e.rej&&e.rej.length))).map(e=>e.id)).size:0;
   const nRef=st.histMeta?st.histMeta.nKo:(st.hist||[]).filter(x=>x.chk&&x.chk.some(c=>!c.ok)).length;
   const nProp=(st.proposals||[]).filter(p=>p.s==='En attente').length;
   const badge=(n,l,c)=>n?`<span class="pill ${c}">${n} ${l}</span>`:'';
