@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Fichier écrit par outils/port_maquette.py à partir de la maquette : ne pas le modifier ici.
 // Questions du module Témoignages, contrôle d'une réponse et calcul des statistiques : le même code dans le navigateur et sur le serveur.
-const TEM_SEUIL=5, TEM_QUARTIER_MIN=2, TEM_TEXTE_MAX=1500, TEM_DUREE_MAX=24, TEM_DELAI_MOIS=6;
+const TEM_SEUIL=5, TEM_QUARTIER_MIN=1, TEM_TEXTE_MAX=1500, TEM_DUREE_MAX=24, TEM_DELAI_MOIS=6;
 // Mêmes postes de dépenses que le module Épargne (comparaison avec les estimations du site)
 const TEM_POSTES=[['log','Logement','loyer et charges à votre charge ; 0 si vous ne payez rien'],['ali','Alimentation','courses, boissons'],['tra','Transports','abonnement, carburant, taxis'],
   ['tel','Téléphone et internet',''],['res','Restaurants et sorties',''],['div','Loisirs, habillement et divers','loisirs, vêtements, hygiène, assurances']];
@@ -99,7 +99,7 @@ function temAgreger(rows){
   Object.entries(mois).forEach(([m,g])=>{ if(g.length>=TEM_SEUIL) a.parMois[Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0')]=stat(g); });
   return a;
 }
-// Tout ce que le site public reçoit : uniquement des totaux par groupe, les quartiers cités plusieurs fois et les témoignages publiés
+// Tout ce que le site public reçoit : uniquement des totaux par groupe, les quartiers cités et les témoignages publiés
 function temStats(rows){
   const grp=l=>l.length>=TEM_SEUIL?temAgreger(l):null, par={};
   rows.forEach(x=>{ const p=(par[x.pays]??={l:[],z:{}}); p.l.push(x); (p.z[x.zone]??=[]).push(x); });

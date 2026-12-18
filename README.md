@@ -333,6 +333,9 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.14.9
+- Questionnaire Témoignages : un quartier est proposé aux suivants dès sa première saisie (il fallait 2 réponses identiques auparavant) ; l’espace admin permet toujours de le retirer
+
 ### Version 1.14.8
 - Espace admin, module « Épargne en VI » : bouton « Mettre à jour taux de change et coût de la vie » (même import que le module Pouvoir d’achat VI) et détail des raisons des estimations non mises à jour ; les estimations sont recalculées dès la fin de l’import
 - Espace admin, module « Épargne en VI » : estimations à surveiller regroupées par pays, avec une pastille de couleur par problème (non mise à jour, pays voisin, indice des prix particulier) et une légende
@@ -346,9 +349,6 @@ Deux branches seulement :
 
 ### Version 1.14.5
 - Résultats (Monde et Par pays) : la proportion de VIE et de VIA est affichée dans les chiffres clés, sur la carte (infobulle et donnée « Part de VIA »), dans le classement des pays, le tableau des zones et l’évolution dans le temps
-
-### Version 1.14.4
-- Résultats : le graphique « Évolution dans le temps » peut aussi s’afficher mois par mois (36 derniers mois), en plus de l’affichage par année
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

@@ -2,6 +2,9 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.14.9
+- Questionnaire Témoignages : un quartier est proposé aux suivants dès sa première saisie (il fallait 2 réponses identiques auparavant) ; l’espace admin permet toujours de le retirer
+
 ### Version 1.14.8
 - Espace admin, module « Épargne en VI » : bouton « Mettre à jour taux de change et coût de la vie » (même import que le module Pouvoir d’achat VI) et détail des raisons des estimations non mises à jour ; les estimations sont recalculées dès la fin de l’import
 - Espace admin, module « Épargne en VI » : estimations à surveiller regroupées par pays, avec une pastille de couleur par problème (non mise à jour, pays voisin, indice des prix particulier) et une légende

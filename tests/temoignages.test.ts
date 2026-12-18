@@ -59,7 +59,7 @@ describe('témoignages : statistiques publiques', () => {
     const s = temStats(Array.from({ length: TEM_SEUIL - 1 }, (_, i) => ligne({}, i + 1))) as any;
     expect(s.n).toBe(TEM_SEUIL - 1); expect(s.monde).toBeNull(); expect(s.pays.CANADA.a).toBeNull(); expect(s.pays.CANADA.zones['CANADA (AUTRES VILLES)'].a).toBeNull();
   });
-  it('totaux par pays et par zone, médianes, quartiers cités plusieurs fois, témoignages publiés seulement', () => {
+  it('totaux par pays et par zone, médianes, quartiers cités, témoignages publiés seulement', () => {
     const rows = [
       ...[1000, 1200, 1400, 1600, 1800].map((log, i) => ligne({ m: { log }, quartier: i < 2 ? 'Mile End' : i === 2 ? 'mile-end' : i === 3 ? 'Seul' : '' }, i + 1)),
       ligne({ zone: 'CANADA (TORONTO)', quartier: '' }, 6),
@@ -71,7 +71,7 @@ describe('témoignages : statistiques publiques', () => {
     const z = s.pays.CANADA.zones['CANADA (AUTRES VILLES)'].a;
     expect(z.n).toBe(7); expect(z.q.logt[(TEM_Q[0] as any).o[0][0]]).toBe(7); expect(z.notes.global.moy).toBe(4); expect(z.m.log.med).toBe(1000);
     expect(z.m.ali).toBeUndefined();   // montant renseigné par moins de 5 personnes : pas de médiane
-    expect(s.quartiers['CANADA (AUTRES VILLES)'].map((q: any) => q[0])).toEqual(['Mile End', 'Plateau']);   // « Seul » : une seule réponse, jamais proposé
+    expect(s.quartiers['CANADA (AUTRES VILLES)'].map((q: any) => q[0])).toEqual(['Mile End', 'Plateau', 'Seul']);   // proposé dès la première saisie, les variantes d’écriture sont regroupées
     expect(z.parAn['2026'].n).toBe(7); expect(z.parAn['2026'].global).toBe(4); expect(Object.keys(z.parAn)).toEqual(['2026']);
     expect(Object.keys(z.parMois)[0]).toBe('2026-01'); expect(z.parMois['2026-06'].n).toBe(7); expect(z.parMois['2025-12']).toBeUndefined();
     expect(s.textes).toHaveLength(1); expect(s.textes[0].texte).toMatch(/publié/); expect(s.textes[0]).not.toHaveProperty('id');

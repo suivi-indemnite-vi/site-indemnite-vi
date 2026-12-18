@@ -297,6 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.14.9', d:'', items:['Questionnaire Témoignages : un quartier est proposé aux suivants dès sa première saisie (il fallait 2 réponses identiques auparavant) ; l’espace admin permet toujours de le retirer']},
   {v:'1.14.8', d:'', items:['Espace admin, module « Épargne en VI » : bouton « Mettre à jour taux de change et coût de la vie » (même import que le module Pouvoir d’achat VI) et détail des raisons des estimations non mises à jour ; les estimations sont recalculées dès la fin de l’import', 'Espace admin, module « Épargne en VI » : estimations à surveiller regroupées par pays, avec une pastille de couleur par problème (non mise à jour, pays voisin, indice des prix particulier) et une légende']},
   {v:'1.14.7', d:'', items:['Espace admin : un échec marqué « vu » dans le journal des requêtes n’est plus compté dans le badge « requête(s) en échec » de l’accueil de l’espace admin']},
   {v:'1.14.6', d:'', items:['Comparaison de l’épargne : le symbole ⚠ apparaît pour toutes les zones à surveiller (comme dans le simulateur) et une bulle explique le problème de chaque pays au survol ou au toucher', 'Espace admin : nouveau module « Épargne en VI » pour contrôler les estimations (zones sans estimation, estimations à surveiller, fraîcheur des sources, fréquentation)']},
@@ -2173,7 +2174,7 @@ V['epargne-methodo']=()=>{
 // Questionnaire anonyme rempli par les volontaires ; le site n'affiche que des statistiques (à partir de TEM_SEUIL réponses
 // par groupe) et les témoignages libres relus par l'administrateur.
 /* TEM_COMMUN_DEBUT — bloc partagé avec le serveur (recopié par le port dans lib/temoignages-commun.ts) : questions, contrôle d'une réponse, calcul des statistiques. Aucun accès à la page ici. */
-const TEM_SEUIL=5, TEM_QUARTIER_MIN=2, TEM_TEXTE_MAX=1500, TEM_DUREE_MAX=24, TEM_DELAI_MOIS=6;
+const TEM_SEUIL=5, TEM_QUARTIER_MIN=1, TEM_TEXTE_MAX=1500, TEM_DUREE_MAX=24, TEM_DELAI_MOIS=6;
 // Mêmes postes de dépenses que le module Épargne (comparaison avec les estimations du site)
 const TEM_POSTES=[['log','Logement','loyer et charges à votre charge ; 0 si vous ne payez rien'],['ali','Alimentation','courses, boissons'],['tra','Transports','abonnement, carburant, taxis'],
   ['tel','Téléphone et internet',''],['res','Restaurants et sorties',''],['div','Loisirs, habillement et divers','loisirs, vêtements, hygiène, assurances']];
@@ -2271,7 +2272,7 @@ function temAgreger(rows){
   Object.entries(mois).forEach(([m,g])=>{ if(g.length>=TEM_SEUIL) a.parMois[Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0')]=stat(g); });
   return a;
 }
-// Tout ce que le site public reçoit : uniquement des totaux par groupe, les quartiers cités plusieurs fois et les témoignages publiés
+// Tout ce que le site public reçoit : uniquement des totaux par groupe, les quartiers cités et les témoignages publiés
 function temStats(rows){
   const grp=l=>l.length>=TEM_SEUIL?temAgreger(l):null, par={};
   rows.forEach(x=>{ const p=(par[x.pays]??={l:[],z:{}}); p.l.push(x); (p.z[x.zone]??=[]).push(x); });
@@ -2435,13 +2436,13 @@ const temZonesDe=(p,plus)=>[...new Set([...Object.keys(temZonesOk()).filter(z=>H
 // Quartiers les plus cités d'un pays : choix de la zone d'indemnité, puis classement des quartiers de cette zone
 function temQuartiers(T,zones,zone){
   const nb=z=>(T.quartiers[z]||[]).reduce((s,q)=>s+q[1],0), zq=zones.filter(z=>(T.quartiers[z]||[]).length);
-  if(!zq.length) return `<div class="panel"><h2>Quartiers les plus cités</h2><p class="muted" style="margin:0">Aucun quartier n’a encore été indiqué par au moins ${TEM_QUARTIER_MIN} personnes dans ce pays.</p></div>`;
+  if(!zq.length) return `<div class="panel"><h2>Quartiers les plus cités</h2><p class="muted" style="margin:0">Aucun quartier n’a encore été indiqué dans ce pays.</p></div>`;
   const z=zone&&zq.includes(zone)?zone:(zq.includes(st.temQZ)?st.temQZ:[...zq].sort((a,b)=>nb(b)-nb(a))[0]), l=T.quartiers[z], vus=st.temQTout===z?l:l.slice(0,10);
   return `<div class="panel"><h2>Quartiers les plus cités</h2>
     ${zq.length>1?`<div class="toolbar"><div class="field"><label for="temQZ">Zone d’indemnité</label><select id="temQZ">${zq.map(c=>`<option value="${esc(c)}" ${c===z?'selected':''}>${esc(zoneLabel(c))} (${T.quartiers[c].length} quartier${T.quartiers[c].length>1?'s':''})</option>`).join('')}</select></div></div>`:`<p class="small muted" style="margin:0">${esc(zoneLabel(z))}</p>`}
     <div class="tbars">${vus.map(([q,n],k)=>`<div class="tbar"><span class="tlab">${k+1}. ${esc(q)}</span><span class="ttrack"><span style="width:${temPct(n,l[0][1])}%"></span></span><span class="num tval">${n}</span></div>`).join('')}</div>
     ${l.length>10?`<div><button type="button" class="linkbtn" id="temQTout" data-z="${esc(z)}">${st.temQTout===z?'Voir moins':`Voir les ${l.length-10} autres quartiers`}</button></div>`:''}
-    <p class="small muted" style="margin:0">Nombre de réponses par quartier de résidence ; un quartier apparaît quand au moins ${TEM_QUARTIER_MIN} personnes l’ont indiqué.</p></div>`;
+    <p class="small muted" style="margin:0">Nombre de réponses par quartier de résidence.</p></div>`;
 }
 V['temoignages-pays']=()=>{
   temStore.charger(); const T=st.tem; if(!T||T.indisponible) return temAttente('Témoignages par pays');
@@ -2529,7 +2530,7 @@ V['temoignages-repondre']=()=>{
         ${qs.length?`<div class="tchips tqlist${F.qPlus?' open':''}" id="temQList">${qv.map(([l,n],k)=>`<button type="button" class="${k>=TEM_QUARTIERS_VUS?'tqx':''}" data-temq="${esc(l)}" aria-pressed="${temCleQuartier(l)===qk}">${esc(l)} <span class="small">(${n})</span></button>`).join('')}</div>
           ${qs.length>TEM_QUARTIERS_VUS?`<div><button type="button" class="linkbtn" id="temQPlus" aria-expanded="${!!F.qPlus}">${F.qPlus?'Voir moins':`Voir plus (${qs.length-TEM_QUARTIERS_VUS})`}</button></div>`:''}`:''}
         <input type="text" id="tfQuartier" maxlength="40" autocomplete="off" value="${esc(d.quartier)}" placeholder="${qs.length?'Tapez pour chercher un quartier, ou pour en ajouter un':'Nom du quartier ou de la commune'}">
-        <span class="small muted">${qs.length?`Les ${Math.min(qs.length,TEM_QUARTIERS_VUS)} quartiers les plus choisis sont proposés${qs.length>TEM_QUARTIERS_VUS?' ; les autres sont rangés par ordre alphabétique et se filtrent en tapant':''}. `:''}Un quartier tapé par au moins ${TEM_QUARTIER_MIN} personnes s’ajoute à la liste. N’indiquez ni adresse ni nom de résidence.</span></div></div>`;
+        <span class="small muted">${qs.length?`Les ${Math.min(qs.length,TEM_QUARTIERS_VUS)} quartiers les plus choisis sont proposés${qs.length>TEM_QUARTIERS_VUS?' ; les autres sont rangés par ordre alphabétique et se filtrent en tapant':''}. `:''}Choisissez le vôtre s’il est déjà dans la liste ; sinon tapez-le : il sera proposé aux suivants. N’indiquez ni adresse ni nom de résidence.</span></div></div>`;
   else if(s==='envoi') h=`<div class="field"><label for="tfTexte">Votre témoignage <span class="small muted" style="text-transform:none;letter-spacing:0">· facultatif</span></label>
       <textarea id="tfTexte" rows="6" maxlength="${TEM_TEXTE_MAX}" placeholder="Un conseil, une difficulté concrète, ce que vous auriez aimé savoir avant de partir…">${esc(d.texte)}</textarea>
       <span class="small muted" id="tfCount">${d.texte.length} / ${TEM_TEXTE_MAX} caractères</span></div>

@@ -63,7 +63,7 @@ export const viderCache = () => { cache = null; };
 const ligne = (r: any) => ({ id: r.id, at: new Date(r.at).toISOString(), type: r.type, zone: r.zone, pays: r.pays, debut: r.debut, fin: r.fin, quartier: r.quartier,
   dev: r.devise, r: r.reponses, m: r.eur, ml: r.montants, texte: r.texte, statut: r.statut });
 
-/** Statistiques publiques (totaux par groupe, quartiers cités plusieurs fois, témoignages publiés), gardées une minute en mémoire */
+/** Statistiques publiques (totaux par groupe, quartiers cités, témoignages publiés), gardées une minute en mémoire */
 export async function statistiques() {
   if (cache && Date.now() - cache.at < 60_000) return cache.stats;
   const db = await getDb() as any;
