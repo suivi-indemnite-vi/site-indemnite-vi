@@ -2,6 +2,11 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.12.2
+- Journal des requêtes : date et heure (Montréal) de chaque problème dans l’encadré rouge, du plus récent au plus ancien
+- Espace admin : bloc « Prochaines requêtes » replié par défaut (une ligne de résumé, clic pour le détail)
+- Coût de la vie : quand le FMI change l’année de base d’un indice sans mois commun avec l’ancienne (Libye : base 2008 puis base 2024), les nouveaux mois sont désormais raccordés automatiquement au lieu d’être refusés
+
 ### Version 1.12.1
 - Espace admin : chaque échec du journal des requêtes peut être marqué « vu » (un par un ou tous à la fois) pour retirer l’encadré rouge ; la requête reste dans le journal avec son détail
 - Espace admin : filtre par dates (du… au…) dans l’historique des modifications
