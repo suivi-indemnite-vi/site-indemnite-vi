@@ -296,7 +296,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
-  {v:'1.13.0', d:'', items:['Nouveau module « Épargne en VI » : simulateur de l’épargne possible chaque mois et sur toute la durée du VI (6 à 24 mois), selon la zone, l’indemnité VIE ou VIA et vos dépenses ; rien de ce que vous saisissez n’est envoyé ni enregistré', 'Dépenses pré-remplies pour chaque zone : estimation pour un même volontaire « type » (personne seule, locataire), à partir des dépenses des moins de 25 ans en France (INSEE) et des niveaux de prix de chaque pays (Banque mondiale), mise à jour avec l’inflation et le taux de change de la zone ; à adapter à votre situation', 'Épargne réelle sur une période passée : choisissez le début et la fin de votre VI ; chaque mois, indemnité versée, taux de change réel et prix du mois, avec graphiques', 'Comparaison de l’épargne entre pays pour une situation similaire : carte selon la donnée choisie (épargne, part épargnée, dépenses ou indemnité) et classement de toutes les zones, triable en cliquant sur le nom de chaque colonne', 'Nouvelle page « Méthodologie de l’épargne » : calcul, sources et limites des estimations']},
+  {v:'1.13.0', d:'', items:['Nouveau module « Épargne en VI » : simulateur de l’épargne possible chaque mois et sur toute la durée du VI (6 à 24 mois), selon la zone, l’indemnité VIE ou VIA et vos dépenses ; rien de ce que vous saisissez n’est envoyé ni enregistré', 'Dépenses pré-remplies pour chaque zone : estimation pour un même volontaire « type » (personne seule, locataire), à partir des dépenses des moins de 25 ans en France (INSEE) et des niveaux de prix de chaque pays (Banque mondiale), mise à jour avec l’inflation et le taux de change de la zone ; à adapter à votre situation', 'Épargne réelle sur une période passée : choisissez le début et la fin de votre VI ; chaque mois, indemnité versée, taux de change réel et prix du mois, avec graphiques', 'Comparaison de l’épargne entre pays pour une situation similaire : carte selon la donnée choisie (épargne, part épargnée, dépenses ou indemnité) et classement de toutes les zones, triable en cliquant sur le nom de chaque colonne', 'Logement pris en charge par l’entreprise : aide au logement dans le simulateur et case « logement pris en charge à 100 % » dans la comparaison, avec la réduction de 20 % de l’indemnité géographique', 'Nouvelle page « Méthodologie de l’épargne » : calcul, sources et limites des estimations']},
   {v:'1.12.2', d:'', items:['Journal des requêtes : date et heure (Montréal) de chaque problème dans l’encadré rouge, du plus récent au plus ancien', 'Espace admin : bloc « Prochaines requêtes » replié par défaut (une ligne de résumé, clic pour le détail)', 'Coût de la vie : quand le FMI change l’année de base d’un indice sans mois commun avec l’ancienne (Libye : base 2008 puis base 2024), les nouveaux mois sont désormais raccordés automatiquement au lieu d’être refusés']},
   {v:'1.12.1', d:'', items:['Espace admin : chaque échec du journal des requêtes peut être marqué « vu » (un par un ou tous à la fois) pour retirer l’encadré rouge ; la requête reste dans le journal avec son détail', 'Espace admin : filtre par dates (du… au…) dans l’historique des modifications', 'Espace admin : nouveau bloc « Prochaines requêtes » : dernière et prochaine requête de chaque source (date et heure de Montréal), avec la date de reprise quand une source est en pause', 'Collecte : chaque source n’est plus interrogée que lorsqu’une nouvelle valeur peut paraître (taux de change chaque jour ; indices du coût de la vie chaque jour à partir du 10 du mois jusqu’à réception, le lundi pour une source sans nouveauté depuis 45 jours ; Journal officiel chaque jour autour de la fin de trimestre, sinon le lundi ; part fixe le lundi) ; un import lancé à la main interroge toujours la source', 'Journal des requêtes : quand un texte de Légifrance n’est pas reçu, le calcul de la part fixe l’indique clairement au lieu d’évoquer un changement de format']},
   {v:'1.12.0', d:'', items:['Coût de la vie pour presque toutes les zones d’indemnité : indice de la ville quand il est publié (États-Unis, Brésil, Australie, Japon, Inde, Italie, Suisse, Allemagne, Russie, Maroc, Cameroun, Pologne, Nigeria, Abou Dhabi), sinon indice du pays entier (FMI) ; pouvoir d’achat, inflation, historique, comparaison et PDF disponibles partout', 'Avertissement ⚠ sous le choix de la zone quand l’indice utilisé ne correspond pas exactement à la zone (indice du pays ou de la région, série en retard ou interrompue, historique court)', 'Nouvelle page « Indice utilisé pour chaque zone », avec recherche', 'Comparaison entre pays : le graphique « Évolution dans le temps » a son propre choix de donnée (indemnité en euros, taux de change, coût de la vie ou pouvoir d’achat)', 'Canada : les indices d’Ottawa, Toronto et Vancouver sont de nouveau mis à jour chaque mois (seul Montréal l’était) ; Vancouver utilisait par erreur l’indice du Canada entier']},
@@ -1918,7 +1918,7 @@ function epEstimates(){
     const g=geoPays[Z.pays]||[], city=g.length>1?r.total/epMoy(g):1;
     const k=(roll??1)*city, e={}; EP_CATS.forEach(([c])=>e[c]=P.e[c]*k);
     v[Z.z]={z:Z.z, pays:Z.pays, e, tot:EP_CATS.reduce((s,[c])=>s+e[c],0), an:P.an, prec:P.prec, voisin:P.voisin, roll, why, city, cm, dev,
-      fx:fn?.fx??null, fxM:fn?.m, ind:r.total, m:r.m};
+      fx:fn?.fx??null, fxM:fn?.m, ind:r.total, geo:r.geo, m:r.m};
   });
   st.epEst={key,v}; return v;
 }
@@ -1932,14 +1932,17 @@ function epPrecTxt(E){
 // Champs du simulateur : pré-remplis à chaque changement de zone, l'indemnité à chaque changement de mode
 function epInit(){
   const E=epEstimates()[st.zone];
-  if(!st.ep||st.ep.z!==st.zone){ st.ep={z:st.zone, dur:st.ep?.dur||12, dep:{}, ind:'', indMode:null};
+  if(!st.ep||st.ep.z!==st.zone){ st.ep={z:st.zone, dur:st.ep?.dur||12, dep:{}, ind:'', indMode:null, alloc:'0'};
     EP_CATS.forEach(([c])=>st.ep.dep[c]=E?String(epArr(E.e[c]*(E.fx||1))):''); }
   if(st.ep.indMode!==st.mode){ st.ep.indMode=st.mode; st.ep.ind=E?.ind!=null?E.ind.toFixed(2).replace('.',','):''; }
   return E;
 }
+// Logement pris en charge (tout ou partie) par l'organisme d'accueil : indemnité géographique réduite de 20 %
+const EP_ABAT=0.2;
 function epCalc(){ const E=epEstimates()[st.zone], u=E?.fx||1, dv=E?.fx?E.dev:'EUR';
-  const ind=epNum(st.ep.ind), dl=EP_CATS.reduce((s,[c])=>s+epNum(st.ep.dep[c]),0), de=dl/u, ep=ind-de;
-  return {E,u,dv,ind,dl,de,ep,taux:ind?ep/ind:null}; }
+  const alloc=epNum(st.ep.alloc), red=alloc>0&&E?.geo!=null?EP_ABAT*E.geo:0, ind0=epNum(st.ep.ind), ind=ind0-red;
+  const dlB=EP_CATS.reduce((s,[c])=>s+epNum(st.ep.dep[c]),0), dl=Math.max(0,dlB-alloc), de=dl/u, ep=ind-de;
+  return {E,u,dv,ind0,ind,red,alloc,dlB,dl,de,ep,taux:ind?ep/ind:null}; }
 
 /* Petit graphique en barres (SVG) */
 function epBars(items,label){
@@ -1973,7 +1976,7 @@ V.epargne=()=>{
     <div class="panel"><h2>Vos montants par mois</h2>
       <form id="epForm" class="epform" onsubmit="return false">
         ${field('epInd','Indemnité mensuelle',`${st.mode.toUpperCase()}${E?', '+mlabel(E.m):''}`,st.ep.ind,'€')}
-        ${EP_CATS.map(([c,l,h])=>field('ep_'+c,l,h,st.ep.dep[c],esc(dv))).join('')}
+        ${EP_CATS.map(([c,l,h])=>field('ep_'+c,l,h,st.ep.dep[c],esc(dv))+(c==='log'?field('epAlloc','Aide au logement de l’entreprise','montant pris en charge par mois, 0 si aucune',st.ep.alloc,esc(dv)):'')).join('')}
         <div class="field"><label for="epDur">Durée du VI</label><select id="epDur">${[6,9,12,15,18,24].map(n=>`<option value="${n}" ${n===st.ep.dur?'selected':''}>${n} mois</option>`).join('')}</select></div>
         <div><button type="button" class="btn ghost" id="epReset">Remettre les estimations</button></div>
       </form>
@@ -1987,14 +1990,15 @@ V.epargne=()=>{
 };
 function epDraw(){
   const R=$('#epRes'); if(!R||!st.ep) return; const c=epCalc(), loc=c.dv!=='EUR', pos=c.ep>=0, n=st.ep.dur;
-  const parts=EP_CATS.map(([k,l],i)=>({l, v:epNum(st.ep.dep[k])/c.u, col:EP_COL[i]})); if(pos&&c.ep>0) parts.push({l:'Épargne', v:c.ep, col:'var(--up)'});
+  const parts=EP_CATS.map(([k,l],i)=>({l, v:(k==='log'?Math.max(0,epNum(st.ep.dep[k])-c.alloc):epNum(st.ep.dep[k]))/c.u, col:EP_COL[i]})); if(pos&&c.ep>0) parts.push({l:'Épargne', v:c.ep, col:'var(--up)'});
   const tot=Math.max(c.ind,c.de)||1;
   R.innerHTML=`<h2>Ce qu’il vous reste chaque mois</h2>
     <div class="big ${pos?'up':'down'}">${ep0(c.ep)} €</div>${loc?`<div class="muted">soit ${ep0(c.ep*c.u)} ${esc(c.dv)}</div>`:''}
     <p style="margin:0">${!c.ind?'Indiquez votre indemnité.':pos?`Vous mettez de côté <strong>${fmt(c.taux*100,0)} %</strong> de votre indemnité.`:`Vos dépenses dépassent votre indemnité de <strong>${ep0(-c.ep)} €</strong> par mois.`}</p>
     <div class="epbar" role="img" aria-label="Répartition de l’indemnité entre dépenses et épargne">${parts.filter(p=>p.v>0).map(p=>`<span style="width:${(p.v/tot*100).toFixed(2)}%;background:${p.col}" title="${esc(p.l)} : ${ep0(p.v)} €"></span>`).join('')}</div>
     <ul class="eplegend">${parts.map(p=>`<li><i style="background:${p.col}"></i>${esc(p.l)} <span class="num">${ep0(p.v)} €</span></li>`).join('')}</ul>
-    <p class="small muted" style="margin:0">Dépenses : ${ep0(c.de)} € par mois${loc?` (${ep0(c.dl)} ${esc(c.dv)})`:''} · indemnité : ${fmt(c.ind,2)} €</p>`;
+    ${c.alloc>0?`<p class="small" style="margin:0">Aide au logement : l’indemnité géographique est réduite de 20 % (<strong>−${fmt(c.red,2)} €</strong>) ; votre loyer est allégé de <strong>${ep0(Math.min(c.alloc,c.dlB)/c.u)} €</strong>. ${Math.min(c.alloc,c.dlB)/c.u>c.red?`Gain net : <span class="up">+${ep0(Math.min(c.alloc,c.dlB)/c.u-c.red)} €</span> par mois.`:`Perte nette : <span class="down">−${ep0(c.red-Math.min(c.alloc,c.dlB)/c.u)} €</span> par mois : l’aide est inférieure à la réduction.`}</p>`:''}
+    <p class="small muted" style="margin:0">Dépenses restant à votre charge : ${ep0(c.de)} € par mois${loc?` (${ep0(c.dl)} ${esc(c.dv)})`:''} · indemnité retenue : ${fmt(c.ind,2)} €${c.red?` (${fmt(c.ind0,2)} € − 20 % de la part géographique)`:''}</p>`;
   $('#epDuree').innerHTML=`<h2>Sur toute la durée du VI (${n} mois)</h2>
     <div class="big ${pos?'up':'down'}">${ep0(c.ep*n)} €</div>${loc?`<div class="muted">soit ${ep0(c.ep*n*c.u)} ${esc(c.dv)} au taux actuel</div>`:''}
     ${epBars(Array.from({length:n},(_,i)=>({l:String(i+1), t:`Fin du mois ${i+1}`, v:c.ep*(i+1)})),'Épargne cumulée mois après mois, en euros')}
@@ -2009,11 +2013,11 @@ function epDraw(){
   let cn=null; for(let i=ms.length-1;i>=0;i--){ const x=cf(ms[i]); if(x!=null){ cn=x; break; } }
   let sansPrix=0, cum=0;
   const pts=ms.filter(m=>m>=pa&&m<=pb).map(m=>{ const r=Z.by[m], fx=c.dv==='EUR'?1:r.fx, ci=cf(m), k=ci!=null&&cn?ci/cn:(sansPrix++,1);
-    const dep=c.dl*k/fx; return {m, v:r.total-dep}; });
+    const dep=Math.max(0,c.dlB*k-c.alloc)/fx, ind=r.total-(c.alloc>0&&r.geo!=null?EP_ABAT*r.geo:0); return {m, v:ind-dep}; });
   const totP=pts.reduce((x,p)=>x+p.v,0), vs=pts.map(p=>p.v);
   const opt=v=>[...ms].reverse().map(m=>`<option value="${m}" ${m===v?'selected':''}>${mlabel(m)}${m===CURRENT_MONTH?' · en cours':''}</option>`).join('');
   P.innerHTML=`<h2>Épargne réelle sur une période passée</h2>
-    <p class="small muted" style="margin:0">Indiquez les dates de votre VI : pour chaque mois, le calcul reprend l’indemnité réellement versée (${st.mode.toUpperCase()})${c.dv==='EUR'?'':`, le taux de change réel du mois (1 € en ${esc(c.dv)})`} et vos dépenses ci-dessus ramenées aux prix de ce mois-là (inflation de la zone).</p>
+    <p class="small muted" style="margin:0">Indiquez les dates de votre VI : pour chaque mois, le calcul reprend l’indemnité réellement versée (${st.mode.toUpperCase()})${c.dv==='EUR'?'':`, le taux de change réel du mois (1 € en ${esc(c.dv)})`} et vos dépenses ci-dessus ramenées aux prix de ce mois-là (inflation de la zone)${c.alloc>0?'. Aide au logement déduite chaque mois, avec la réduction de 20 % de l’indemnité géographique':''}.</p>
     <div class="toolbar"><div class="field"><label for="epPA">Début du VI</label><select id="epPA">${opt(pa)}</select></div><div class="field"><label for="epPB">Fin du VI</label><select id="epPB">${opt(pb)}</select></div></div>
     <div class="big ${totP>=0?'up':'down'}">${ep0(totP)} €</div>
     <div class="muted">épargnés sur ${pts.length} mois, soit ${ep0(totP/pts.length)} € par mois en moyenne${pts.length>1?` (de ${ep0(Math.min(...vs))} € à ${ep0(Math.max(...vs))} € selon le mois)`:''}</div>
@@ -2023,7 +2027,7 @@ function epDraw(){
     <p class="small muted" style="margin:0">Mêmes dépenses chaque mois, au niveau des prix du mois.${sansPrix?` Indice des prix indisponible pour ${sansPrix} mois : dépenses laissées aux prix actuels.`:''}${pts.some(p=>p.m===CURRENT_MONTH)?' Mois en cours : taux de change provisoire.':''}</p>`;
 }
 document.addEventListener('input',e=>{ const t=e.target; if(!t.closest?.('#epForm')||!st.ep) return;
-  if(t.id==='epInd') st.ep.ind=t.value; else if(t.id.startsWith('ep_')) st.ep.dep[t.id.slice(3)]=t.value; else return; epDraw(); });
+  if(t.id==='epInd') st.ep.ind=t.value; else if(t.id==='epAlloc') st.ep.alloc=t.value; else if(t.id.startsWith('ep_')) st.ep.dep[t.id.slice(3)]=t.value; else return; epDraw(); });
 document.addEventListener('change',e=>{ const t=e.target; if(!st.ep) return; if(t.id==='epDur'){ st.ep.dur=+t.value; epDraw(); } else if(t.id==='epPA'||t.id==='epPB'){ st.ep[t.id==='epPA'?'pA':'pB']=t.value; epDraw(); } });
 document.addEventListener('click',e=>{ if(e.target.closest('#epReset')){ const d=st.ep?.dur; st.ep=null; epInit(); st.ep.dur=d||12; render(); toast('Montants estimés remis.'); } });
 
@@ -2032,7 +2036,9 @@ document.addEventListener('click',e=>{ if(e.target.closest('#epReset')){ const d
 const EP_TRI={ep:['Épargne par mois',o=>o.ep], taux:['Part de l’indemnité épargnée',o=>o.taux], dep:['Dépenses estimées',o=>o.tot], ind:['Indemnité',o=>o.ind]};
 const epFmtTri=(k,v)=>v==null?'—':k==='taux'?fmt(v*100,0)+' %':ep0(v)+' €';
 const EP_COLS=[['zone','Zone',o=>zoneLabel(o.z)],['ind','Indemnité',o=>o.ind],['dep','Dépenses estimées',o=>o.tot],['ep','Épargne par mois',o=>o.ep],['taux','Part épargnée',o=>o.taux],['an','Sur 12 mois',o=>o.ep*12]];
-function epRows(){ return Object.values(epEstimates()).map(o=>({...o, ep:o.ind-o.tot, taux:o.ind?(o.ind-o.tot)/o.ind:null})); }
+// Case « logement pris en charge à 100 % » : plus de loyer ni de charges, indemnité géographique réduite de 20 %
+function epRows(){ const lg=!!st.epLog; return Object.values(epEstimates()).map(o=>{ const ind=lg&&o.geo!=null?o.ind-EP_ABAT*o.geo:o.ind, tot=lg?o.tot-o.e.log:o.tot;
+  return {...o, ind, tot, ep:ind-tot, taux:ind?(ind-tot)/ind:null}; }); }
 V['epargne-pays']=()=>{
   if(!EP) return epLoading('Comparaison de l’épargne entre pays');
   const tri=EP_TRI[st.epTri]?st.epTri:'ep';
@@ -2040,7 +2046,9 @@ V['epargne-pays']=()=>{
   <div class="note">Ce comparateur reprend les <strong>montants estimés</strong> du simulateur (et non vos saisies) pour comparer l’épargne possible dans chaque zone pour une <strong>situation similaire</strong> : le même volontaire « type » (personne seule, locataire, mode de vie simple) partout ; seuls l’indemnité officielle et les prix sur place changent. Votre épargne réelle dépend de vos dépenses : <a href="/epargne">faites le calcul avec le simulateur</a>.</div>
   <div class="toolbar">${modeToggle()}
     <div class="field"><label for="epTri">Donnée affichée</label><select id="epTri">${Object.entries(EP_TRI).map(([k,[l]])=>`<option value="${k}" ${k===tri?'selected':''}>${l}</option>`).join('')}</select></div>
-    <div class="field"><label for="epQ">Rechercher</label><input type="search" id="epQ" placeholder="Pays ou ville…" value="${esc(st.epQ||'')}" autocomplete="off"></div></div>
+    <div class="field"><label for="epQ">Rechercher</label><input type="search" id="epQ" placeholder="Pays ou ville…" value="${esc(st.epQ||'')}" autocomplete="off"></div>
+    <div class="field"><label class="apichk" for="epLog"><input type="checkbox" id="epLog" ${st.epLog?'checked':''}> Logement pris en charge à 100 % par l’entreprise</label>
+      <span class="small muted">Loyer et charges retirés des dépenses ; indemnité géographique réduite de 20 %.</span></div></div>
   <div class="panel cmpmap"><div class="phead"><h2 style="margin:0" id="epMapTitle">${esc(EP_TRI[tri][0])} · ${st.mode.toUpperCase()}</h2></div>
     <div id="epMap" class="mapbox"><p class="muted" style="margin:0;padding:20px">Chargement de la carte…</p></div><div id="epLegend" class="maplegend"></div></div>
   <div class="panel"><div id="epTable"></div></div>
@@ -2101,6 +2109,7 @@ document.addEventListener('click',e=>{ const b=e.target.closest('[data-epsort]')
   st.epSort={k, asc:cur&&cur.k===k?!cur.asc:k==='zone'}; epTable();
   const m=k==='an'?'ep':k; if(EP_TRI[m]&&m!==st.epTri){ st.epTri=m; const s=$('#epTri'); if(s) s.value=m; const t=$('#epMapTitle'); if(t) t.textContent=EP_TRI[m][0]+' · '+st.mode.toUpperCase(); epMap(); } });
 document.addEventListener('input',e=>{ if(e.target.id==='epQ'){ st.epQ=e.target.value; epTable(); } });
+document.addEventListener('change',e=>{ if(e.target.id==='epLog'){ st.epLog=e.target.checked; trackEvent('Épargne : logement pris en charge',{coche:st.epLog?'oui':'non'}); epTable(); epMap(); } });
 
 /* ---------- Méthodologie ---------- */
 V['epargne-methodo']=()=>{
@@ -2116,6 +2125,8 @@ V['epargne-methodo']=()=>{
     <li><strong>Mise à jour à aujourd’hui</strong> : chaque montant suit ensuite l’inflation de la zone (le même indice des prix que le module Pouvoir d’achat) et l’évolution du taux de change de sa monnaie face à l’euro depuis l’année du relevé.</li>
     <li><strong>Villes d’un même pays</strong> : les relevés sont des moyennes nationales. Quand un pays a plusieurs zones (Toronto et Montréal, New York et le reste des États-Unis…), l’écart entre leurs indemnités officielles, fixé par l’État selon le coût de la vie sur place, est appliqué autour de la moyenne du pays.</li>
   </ol></div>
+  <div class="panel"><h2>Logement pris en charge par l’entreprise</h2>
+    <p>Quand l’organisme d’accueil prend en charge tout ou partie du logement, l’indemnité géographique est réduite de 20 % (la part fixe ne change pas). Dans le simulateur, indiquez le montant de l’aide au logement : il est déduit de vos dépenses et la réduction de 20 % est appliquée ; le résultat indique si l’aide vous fait gagner ou perdre de l’argent. Dans la comparaison entre pays, la case « logement pris en charge à 100 % » retire le loyer et les charges estimés de chaque zone et applique la même réduction.</p></div>
   <div class="panel"><h2>Pays sans relevé détaillé</h2><ul>
     <li><strong>Relevé précédent (2017)</strong>, absents du relevé 2021 : ${esc(old)}.</li>
     <li><strong>Niveau général des prix</strong> (Banque mondiale, parité de pouvoir d’achat de la consommation des ménages, dernière année publiée), réparti entre les postes comme en France, signalé par ≈ : ${esc(list('general'))}.</li>
