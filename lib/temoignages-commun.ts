@@ -90,7 +90,7 @@ function temAgreger(rows){
     a.parLogt[c]={n:g.length, epargne:Math.round(g.filter(x=>x.r.finmois==='conf'||x.r.finmois==='peu').length/g.length*100), adapt:Math.round(g.reduce((s,x)=>s+x.r.adapt,0)/g.length*10)/10, loyer:l.length>=TEM_SEUIL?temMed(l):null}; });
   // Évolution : une réponse compte pour chaque année (et chaque mois) couverts par le VI ; seules les périodes comptant assez de réponses sont gardées
   const ans={}, mois={}, nAuj=temMoisN(auj), stat=g=>{ const l=g.map(x=>x.m.log).filter(x=>x!=null), moy=k=>Math.round(g.reduce((s,x)=>s+x.r[k],0)/g.length*100)/100, part=(k,c)=>Math.round(g.filter(x=>c.includes(x.r[k])).length/g.length*100);
-    return {n:g.length, global:moy('global'), adapt:moy('adapt'), vie:moy('vie'), secu:moy('secu'), ep:part('finmois',['conf','peu']), reco:part('reco',['oui','plutot']), loyer:l.length>=TEM_SEUIL?temMed(l):null}; };
+    return {n:g.length, global:moy('global'), adapt:moy('adapt'), vie:moy('vie'), secu:moy('secu'), ep:part('finmois',['conf','peu']), reco:part('reco',['oui','plutot']), via:Math.round(g.filter(x=>x.type==='via').length/g.length*100), loyer:l.length>=TEM_SEUIL?temMed(l):null}; };
   rows.forEach(x=>{ const d=temMoisN(x.debut), f=Math.min(nAuj, x.fin?temMoisN(x.fin):nAuj);
     for(let y=Math.floor(d/12); y<=Math.floor(f/12); y++) (ans[y]??=[]).push(x);
     for(let m=Math.max(d,nAuj-TEM_EVOL_MOIS+1); m<=f; m++) (mois[m]??=[]).push(x); });

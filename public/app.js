@@ -297,6 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.14.5', d:'', items:['Résultats (Monde et Par pays) : la proportion de VIE et de VIA est affichée dans les chiffres clés, sur la carte (infobulle et donnée « Part de VIA »), dans le classement des pays, le tableau des zones et l’évolution dans le temps']},
   {v:'1.14.4', d:'', items:['Résultats : le graphique « Évolution dans le temps » peut aussi s’afficher mois par mois (36 derniers mois), en plus de l’affichage par année']},
   {v:'1.14.3', d:'', items:['Questionnaire Témoignages : seules les zones d’indemnité en vigueur sont proposées ; la date de fin du VI est obligatoire (fin prévue si le VI est en cours)', 'Quartiers : les 7 plus choisis sont proposés, les autres s’ouvrent avec « Voir plus », rangés par ordre alphabétique dans un cadre à faire défiler, et la liste se filtre pendant la saisie', 'Résultats : l’estimation affichée à côté du budget est présentée comme une estimation à partir de sources de données publiques', 'Résultats : nouveau graphique « Évolution dans le temps » (satisfaction, indemnité adaptée, part qui épargne, loyer médian…), année par année, pour le monde, un pays ou une zone', 'Page Par pays : bloc « Quartiers les plus cités » avec choix de la zone d’indemnité et classement des quartiers', 'Affichage : retours à la ligne revus (libellés équilibrés sur deux lignes, repère « monde » placé sous le libellé, plus de mot isolé en fin de paragraphe)', 'Espace admin Témoignages : présentation simplifiée en trois onglets (témoignages à relire, tableau des réponses avec détail, quartiers à retirer en un clic)']},
   {v:'1.14.2', d:'', items:['Questionnaire Témoignages : la case « VI en cours » est alignée à côté de son texte, sous la date de fin']},
@@ -2250,7 +2251,7 @@ function temAgreger(rows){
     a.parLogt[c]={n:g.length, epargne:Math.round(g.filter(x=>x.r.finmois==='conf'||x.r.finmois==='peu').length/g.length*100), adapt:Math.round(g.reduce((s,x)=>s+x.r.adapt,0)/g.length*10)/10, loyer:l.length>=TEM_SEUIL?temMed(l):null}; });
   // Évolution : une réponse compte pour chaque année (et chaque mois) couverts par le VI ; seules les périodes comptant assez de réponses sont gardées
   const ans={}, mois={}, nAuj=temMoisN(auj), stat=g=>{ const l=g.map(x=>x.m.log).filter(x=>x!=null), moy=k=>Math.round(g.reduce((s,x)=>s+x.r[k],0)/g.length*100)/100, part=(k,c)=>Math.round(g.filter(x=>c.includes(x.r[k])).length/g.length*100);
-    return {n:g.length, global:moy('global'), adapt:moy('adapt'), vie:moy('vie'), secu:moy('secu'), ep:part('finmois',['conf','peu']), reco:part('reco',['oui','plutot']), loyer:l.length>=TEM_SEUIL?temMed(l):null}; };
+    return {n:g.length, global:moy('global'), adapt:moy('adapt'), vie:moy('vie'), secu:moy('secu'), ep:part('finmois',['conf','peu']), reco:part('reco',['oui','plutot']), via:Math.round(g.filter(x=>x.type==='via').length/g.length*100), loyer:l.length>=TEM_SEUIL?temMed(l):null}; };
   rows.forEach(x=>{ const d=temMoisN(x.debut), f=Math.min(nAuj, x.fin?temMoisN(x.fin):nAuj);
     for(let y=Math.floor(d/12); y<=Math.floor(f/12); y++) (ans[y]??=[]).push(x);
     for(let m=Math.max(d,nAuj-TEM_EVOL_MOIS+1); m<=f; m++) (mois[m]??=[]).push(x); });
@@ -2298,14 +2299,16 @@ const TEM_NCOL=['#c0392b','#e08a3c','#c9b037','#7fb35a','#2e8b57'];
 // Données du classement et de la carte des pays
 const TEM_MES={ global:['Satisfaction globale',a=>a.notes.global.moy,v=>fmt(v,1)+' / 5','Satisf.'], adapt:['Indemnité adaptée au coût de la vie',a=>a.notes.adapt.moy,v=>fmt(v,1)+' / 5','Indemnité adaptée'],
   ep:['Part des volontaires qui épargnent',a=>temPart(a,'finmois',['conf','peu']),v=>fmt(v,0)+' %','Épargnent'], reco:['Part qui recommande la destination',a=>temPart(a,'reco',['oui','plutot']),v=>fmt(v,0)+' %','Recommandent'],
-  loyer:['Loyer médian',a=>a.m.log?a.m.log.med:null,v=>ep0(v)+' €','Loyer médian'], vie:['Qualité de vie',a=>a.notes.vie.moy,v=>fmt(v,1)+' / 5','Qualité de vie'], secu:['Sentiment de sécurité',a=>a.notes.secu.moy,v=>fmt(v,1)+' / 5','Sécurité'] };
+  loyer:['Loyer médian',a=>a.m.log?a.m.log.med:null,v=>ep0(v)+' €','Loyer médian'], vie:['Qualité de vie',a=>a.notes.vie.moy,v=>fmt(v,1)+' / 5','Qualité de vie'], secu:['Sentiment de sécurité',a=>a.notes.secu.moy,v=>fmt(v,1)+' / 5','Sécurité'],
+  via:['Part de VIA (les autres sont des VIE)',a=>temVia(a),v=>fmt(v,0)+' %','VIA'] };
+function temVia(a){ return Math.round((a.n-a.vie)/a.n*100); }
 function temNavLinks(){ return `<a href="/" class="back">← Tous les modules</a><a href="/temoignages">Monde</a><a href="/temoignages-pays">Par pays</a><a href="/temoignages-questionnaire">Répondre au questionnaire</a>`; }
 function temBars(a,k,tri){ const Q=temQ(k); let l=Q.o.map(([c,lab])=>({lab,v:a.q[k][c]||0})); if(tri) l.sort((x,y)=>y.v-x.v);
   return `<div class="tbars" role="list" aria-label="${esc(Q.q)}">${l.map(x=>{ const p=temPct(x.v,a.n); return `<div class="tbar" role="listitem"><span class="tlab">${esc(x.lab)}</span><span class="ttrack"><span style="width:${p}%"></span></span><span class="num tval">${p} %</span></div>`; }).join('')}</div>`; }
 function temNote(a,k,R){ const N=a.notes[k], Q=temQ(k); if(!N||!N.n) return '';
   return `<div class="tnote"><span class="tlab">${esc(Q.c||Q.q)}${R&&R!==a?`<span class="tref">monde : ${fmt(R.notes[k].moy,1)} / 5</span>`:''}</span><span class="tstack" role="img" aria-label="Répartition des notes de 1 à 5">${N.d.map((c,i)=>c?`<span style="width:${(c/N.n*100).toFixed(1)}%;background:${TEM_NCOL[i]}" title="Note ${i+1} sur 5 : ${temPct(c,N.n)} %"></span>`:'').join('')}</span><strong class="num tval">${fmt(N.moy,1)}<span class="small muted"> / 5</span></strong></div>`; }
 function temKpis(a,n,plus=''){ const k=(v,l)=>`<div class="tkpi"><b class="num">${v}</b><span class="small muted">${l}</span></div>`, s5='<span class="small muted"> / 5</span>';
-  return `<div class="tkpis">${k(fmt(n,0),'réponse'+(n>1?'s':''))}${plus}${a?k(fmt(a.notes.global.moy,1)+s5,'satisfaction globale')+k(fmt(temPart(a,'finmois',['conf','peu']),0)+' %','épargnent chaque mois')+k(fmt(a.notes.adapt.moy,1)+s5,'indemnité adaptée au coût de la vie')+k(fmt(temPart(a,'reco',['oui','plutot']),0)+' %','recommandent la destination'):''}</div>`; }
+  return `<div class="tkpis">${k(fmt(n,0),'réponse'+(n>1?'s':''))}${plus}${a?k(fmt(a.notes.global.moy,1)+s5,'satisfaction globale')+k(fmt(temPart(a,'finmois',['conf','peu']),0)+' %','épargnent chaque mois')+k(fmt(a.notes.adapt.moy,1)+s5,'indemnité adaptée au coût de la vie')+k(fmt(temPart(a,'reco',['oui','plutot']),0)+' %','recommandent la destination')+k(`${100-temVia(a)} %`,`de VIE · ${temVia(a)} % de VIA`):''}</div>`; }
 // Estimations du module Épargne pour une zone ou un pays (moyenne de ses zones), en euros
 function temEst(pays,zone){ if(!EP||!H) return null; const l=Object.values(epEstimates()).filter(x=>zone?x.z===zone:x.pays===pays); if(!l.length) return null;
   const e={}; EP_CATS.forEach(([c])=>e[c]=epMoy(l.map(x=>x.e[c]))); return {e, ind:epMoy(l.map(x=>x.ind).filter(x=>x!=null)), n:l.length}; }
@@ -2379,7 +2382,7 @@ function temClassement(){
   const rows=Object.entries(T.pays).filter(([,p])=>p.a).map(([p,o])=>({p,n:o.n,a:o.a})), peu=Object.entries(T.pays).filter(([,p])=>!p.a).sort((x,y)=>y[1].n-x[1].n);
   const so=st.temSort||{k:TEM_MES[st.temMes]?st.temMes:'global',asc:false}, f=so.k==='pays'?(r=>titleCase(r.p)):so.k==='n'?(r=>r.n):(r=>TEM_MES[so.k][1](r.a));
   rows.sort((x,y)=>{ const u=f(x), v=f(y); if(u==null||v==null) return (u==null)-(v==null); const d=typeof u==='string'?u.localeCompare(v,'fr'):u-v; return so.asc?d:-d; });
-  const cols=[['pays','Pays',''],['n','Réponses','r'],['global',TEM_MES.global[3],'r'],['adapt',TEM_MES.adapt[3],'r hide-sm'],['ep',TEM_MES.ep[3],'r'],['reco',TEM_MES.reco[3],'r hide-sm'],['loyer',TEM_MES.loyer[3],'r hide-sm']];
+  const cols=[['pays','Pays',''],['n','Réponses','r'],['global',TEM_MES.global[3],'r'],['adapt',TEM_MES.adapt[3],'r hide-sm'],['ep',TEM_MES.ep[3],'r'],['reco',TEM_MES.reco[3],'r hide-sm'],['loyer',TEM_MES.loyer[3],'r hide-sm'],['via',TEM_MES.via[3],'r hide-sm']];
   const th=([c,l,cl])=>{ const on=c===so.k; return `<th class="${cl}" aria-sort="${on?(so.asc?'ascending':'descending'):'none'}"><button type="button" class="linkbtn epsort" data-temsort="${c}" title="Trier selon cette colonne">${l}${on?(so.asc?' ▲':' ▼'):''}</button></th>`; };
   const cell=(r,c,cl)=>{ const v=TEM_MES[c][1](r.a); return `<td class="${cl} num">${v==null?'—':TEM_MES[c][2](v)}</td>`; };
   box.innerHTML=(rows.length?`<div class="tscroll cmptab"><table class="list"><thead><tr>${cols.map(th).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td><a href="/temoignages-pays" data-tempays="${esc(r.p)}">${esc(titleCase(r.p))}</a></td><td class="r num">${r.n}</td>${cols.slice(2).map(([c,,cl])=>cell(r,c,cl)).join('')}</tr>`).join('')}</tbody></table></div>
@@ -2390,7 +2393,7 @@ async function temMap(){
   try{ await cmpLoad(); } catch(e){ const m=$('#temMap'); if(m) m.innerHTML='<p class="muted" style="padding:20px;margin:0">Carte indisponible (connexion).</p>'; return; }
   const box=$('#temMap'), T=st.tem; if(!box||st.vue!=='temoignages'||!T||!T.pays) return;
   const mk=TEM_MES[st.temMes]?st.temMes:'global', M=TEM_MES[mk], iso={};
-  Object.entries(T.pays).forEach(([p,o])=>{ const id=PAYS_ISO[p]; if(!id||!o.a) return; const v=M[1](o.a); if(v!=null) iso[id]={p,v,n:o.n}; });
+  Object.entries(T.pays).forEach(([p,o])=>{ const id=PAYS_ISO[p]; if(!id||!o.a) return; const v=M[1](o.a); if(v!=null) iso[id]={p,v,n:o.n,via:temVia(o.a)}; });
   const xs=Object.values(iso).map(o=>o.v).sort((a,b)=>a-b), l0=xs.length?xs[0]:0, l1=xs.length?xs[xs.length-1]:1, color=cmpColor(l0,l1===l0?l0+1:l1);
   box.innerHTML=''; const W=box.clientWidth||900, Hh=Math.round(W*0.5);
   const svg=d3.select(box).append('svg').attr('viewBox',`0 0 ${W} ${Hh}`).attr('class','mapsvg');
@@ -2401,7 +2404,7 @@ async function temMap(){
     .attr('fill',f=>iso[f.id]?color(iso[f.id].v):'var(--maprest)').attr('stroke','var(--mapline)').attr('stroke-width',0.4).attr('vector-effect','non-scaling-stroke')
     .on('mousemove click',(ev,f)=>{ const d=iso[f.id], [mx,my]=d3.pointer(ev,box);
       tip.style('display','block').style('left',Math.max(0,Math.min(mx+14,W-230))+'px').style('top',(my+12)+'px')
-        .html(d?`<strong>${esc(titleCase(d.p))}</strong><br><strong>${M[2](d.v)}</strong><br><span class="small">${d.n} réponses</span>`:`<strong>${esc(f.properties.name)}</strong><br><span class="small">pas encore ${TEM_SEUIL} réponses</span>`); })
+        .html(d?`<strong>${esc(titleCase(d.p))}</strong><br><strong>${M[2](d.v)}</strong><br><span class="small">${d.n} réponses · VIE ${100-d.via} % · VIA ${d.via} %</span>`:`<strong>${esc(f.properties.name)}</strong><br><span class="small">pas encore ${TEM_SEUIL} réponses</span>`); })
     .on('mouseleave',()=>tip.style('display','none'));
   const zoom=d3.zoom().scaleExtent([1,12]).translateExtent([[0,0],[W,Hh]]).on('zoom',ev=>g.attr('transform',ev.transform)); svg.call(zoom);
   const zb=d3.select(box).append('div').attr('class','mapzoom');
@@ -2444,9 +2447,9 @@ V['temoignages-pays']=()=>{
   ${temKpis(G.a,G.n)}
   ${G.a?'':temAppel(`${G.n?`${G.n} réponse${G.n>1?'s':''} pour l’instant` :'Aucune réponse pour l’instant'} : les statistiques s’affichent à partir de ${TEM_SEUIL} réponses.${zone&&P.a?' Les résultats de tout le pays sont disponibles : choisissez « Toutes les zones du pays ».':''}`)}
   ${G.a?temPanels(G.a,{ref:T.monde, est:temEst(pays,zone)}):''}
-  ${!zone&&zl.length>1?`<div class="panel"><h2>Zones du pays</h2><div class="tscroll"><table class="list fit"><thead><tr><th>Zone</th><th class="r">Réponses</th><th class="r">Satisfaction</th><th class="r">Épargnent</th><th class="r hide-sm">Loyer médian</th></tr></thead><tbody>
+  ${!zone&&zl.length>1?`<div class="panel"><h2>Zones du pays</h2><div class="tscroll"><table class="list fit"><thead><tr><th>Zone</th><th class="r">Réponses</th><th class="r">Satisfaction</th><th class="r">Épargnent</th><th class="r hide-sm">Loyer médian</th><th class="r hide-sm">VIE / VIA</th></tr></thead><tbody>
     ${zl.sort((x,y)=>P.zones[y].n-P.zones[x].n).map(z=>{ const g=P.zones[z], c=k=>{ const v=g.a?TEM_MES[k][1](g.a):null; return v==null?'—':TEM_MES[k][2](v); };
-      return `<tr><td><button type="button" class="linkbtn" data-temzone="${esc(z)}">${esc(zoneLabel(z))}</button></td><td class="r num">${g.n}</td><td class="r num">${c('global')}</td><td class="r num">${c('ep')}</td><td class="r num hide-sm">${c('loyer')}</td></tr>`; }).join('')}</tbody></table></div>
+      return `<tr><td><button type="button" class="linkbtn" data-temzone="${esc(z)}">${esc(zoneLabel(z))}</button></td><td class="r num">${g.n}</td><td class="r num">${c('global')}</td><td class="r num">${c('ep')}</td><td class="r num hide-sm">${c('loyer')}</td><td class="r num hide-sm">${g.a?`${100-temVia(g.a)} % / ${temVia(g.a)} %`:'—'}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="small muted" style="margin:0">« — » : moins de ${TEM_SEUIL} réponses dans la zone.</p></div>`:''}
   ${temQuartiers(T,zones,zone)}
   ${temTextes(tx,'Témoignages · '+esc(nom))}
