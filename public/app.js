@@ -1969,6 +1969,7 @@ V.epargne=()=>{
   return `<section class="view"><h1>Simulateur d’épargne</h1>
   <p class="muted" style="margin:0;max-width:75ch">Combien pouvez-vous mettre de côté chaque mois et sur tout votre VI ? Choisissez votre zone : l’indemnité officielle et des dépenses estimées sont pré-remplies.</p>
   <div class="toolbar">${zoneSelector('epZone')}${modeToggle()}</div>
+  ${cpiWarnHTML(EP.pays[H.zones[st.zone]?.p]?.ipc||st.zone)}
   <div class="note"><strong>Montants estimés, à adapter.</strong> Calculés avec soin d’après des indices officiels, pour un volontaire « type » (seul, locataire). Modifiez-les selon votre situation. <a href="/epargne-methodologie">Comment ?</a>
     <br><span class="small">Rien n’est enregistré. Le <a href="/epargne-comparaison">comparateur entre pays</a> utilise ces estimations, pas vos saisies.</span></div>
   ${warn?`<p class="small" style="margin:0">⚠ ${warn}</p>`:''}
