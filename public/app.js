@@ -297,6 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.14.8', d:'', items:['Espace admin, module « Épargne en VI » : bouton « Mettre à jour taux de change et coût de la vie » (même import que le module Pouvoir d’achat VI) et détail des raisons des estimations non mises à jour ; les estimations sont recalculées dès la fin de l’import']},
   {v:'1.14.7', d:'', items:['Espace admin : un échec marqué « vu » dans le journal des requêtes n’est plus compté dans le badge « requête(s) en échec » de l’accueil de l’espace admin']},
   {v:'1.14.6', d:'', items:['Comparaison de l’épargne : le symbole ⚠ apparaît pour toutes les zones à surveiller (comme dans le simulateur) et une bulle explique le problème de chaque pays au survol ou au toucher', 'Espace admin : nouveau module « Épargne en VI » pour contrôler les estimations (zones sans estimation, estimations à surveiller, fraîcheur des sources, fréquentation)']},
   {v:'1.14.5', d:'', items:['Résultats (Monde et Par pays) : la proportion de VIE et de VIA est affichée dans les chiffres clés, sur la carte (infobulle et donnée « Part de VIA »), dans le classement des pays, le tableau des zones et l’évolution dans le temps']},
@@ -1913,7 +1914,7 @@ function epFx(dev){ if(dev==='EUR') return {fx:1,m:CURRENT_MONTH}; const a=H.fx[
   for(let i=H.months.length-1;i>=0;i--) if(H.months[i]<=CURRENT_MONTH&&a[i]!=null) return {fx:a[i],m:H.months[i]}; return null; }
 // Estimation de chaque zone, en euros d'aujourd'hui
 function epEstimates(){
-  if(!EP||!H) return {}; const key=st.mode+'|'+CURRENT_MONTH; if(st.epEst&&st.epEst.key===key) return st.epEst.v;
+  if(!EP||!H) return {}; const key=st.mode+'|'+CURRENT_MONTH; if(st.epEst&&st.epEst.key===key&&st.epEst.H===H&&st.epEst.EP===EP&&st.epEst.cmp===cmpData()) return st.epEst.v;
   const zs=cmpData().zones, rows={}, geoPays={};
   zs.forEach(Z=>{ const r=epRow(Z); rows[Z.z]=r; if(r&&r.total!=null) (geoPays[Z.pays]??=[]).push(r.total); });
   const v={}, ms=cmpMonths();
@@ -1933,7 +1934,7 @@ function epEstimates(){
     v[Z.z]={z:Z.z, pays:Z.pays, e, tot:EP_CATS.reduce((s,[c])=>s+e[c],0), an:P.an, prec:P.prec, voisin:P.voisin, roll, why, city, cm, dev,
       fx:fn?.fx??null, fxM:fn?.m, ind:r.total, geo:r.geo, m:r.m};
   });
-  st.epEst={key,v}; return v;
+  st.epEst={key,v,H,EP,cmp:cmpData()}; return v;
 }
 function epPrecTxt(E){
   const t=[];
@@ -2624,6 +2625,10 @@ V['admin-epargne']=()=>{
     ${kpi('Estimations à surveiller',warn.length,'zones signalées par ⚠ dans la comparaison')}
     ${kpi('Non mises à jour',e.nWhy,`estimation restée au niveau de ${EP.annee}`,e.nWhy?'down':'')}
     ${kpi('Pays couverts',nP,`${prec('poste')} par poste · ${prec('general')} niveau général · ${prec('repli')} pays voisin`)}</div>
+  <div class="panel"><h2>Mettre à jour les données</h2>
+    <p class="small muted" style="margin:0 0 8px">Les estimations suivent l’indice des prix et le taux de change de chaque zone : cet import récupère les derniers taux de change et indices du coût de la vie (le même que dans l’administration Pouvoir d’achat VI). Les estimations sont recalculées dès la fin de l’import.</p>
+    <button class="btn ghost" type="button" data-imp="eco">Mettre à jour taux de change et coût de la vie</button>
+    ${e.nWhy?`<p class="small" style="margin:8px 0 0">Raisons des estimations non mises à jour : ${Object.entries(e.warn.filter(x=>x.o.why).reduce((a,x)=>(a[x.o.why]=(a[x.o.why]||0)+1,a),{})).sort((a,b)=>b[1]-a[1]).map(([w,n])=>`${esc(w)} (${n})`).join(' ; ')}. Seules les raisons « indice » ou « taux de change indisponible » peuvent se corriger par un import ; les autres viennent des sources elles-mêmes.</p>`:''}</div>
   <div class="panel"><h2>Zones sans estimation</h2>${e.sans.length?`<p class="small" style="margin:0 0 6px">Ces zones ont une indemnité mais aucun pays correspondant dans les estimations : elles n’apparaissent ni dans le simulateur ni dans la comparaison. Relancer le calcul des estimations après avoir ajouté le pays.</p><ul>${e.sans.map(Z=>`<li>${esc(zoneLabel(Z.z))} <span class="muted small">(pays : ${esc(titleCase(Z.pays))})</span></li>`).join('')}</ul>`:'<p class="small muted" style="margin:0">✓ Aucune : toutes les zones en vigueur ont une estimation.</p>'}</div>
   <div class="panel"><h2>Estimations à surveiller (${warn.length})</h2>
     <p class="small muted" style="margin:0 0 6px">Si le nombre d’estimations non mises à jour augmente, relancer le calcul des estimations avec des sources plus récentes.</p>

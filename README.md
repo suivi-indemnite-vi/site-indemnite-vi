@@ -333,6 +333,9 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.14.8
+- Espace admin, module « Épargne en VI » : bouton « Mettre à jour taux de change et coût de la vie » (même import que le module Pouvoir d’achat VI) et détail des raisons des estimations non mises à jour ; les estimations sont recalculées dès la fin de l’import
+
 ### Version 1.14.7
 - Espace admin : un échec marqué « vu » dans le journal des requêtes n’est plus compté dans le badge « requête(s) en échec » de l’accueil de l’espace admin
 
@@ -345,15 +348,6 @@ Deux branches seulement :
 
 ### Version 1.14.4
 - Résultats : le graphique « Évolution dans le temps » peut aussi s’afficher mois par mois (36 derniers mois), en plus de l’affichage par année
-
-### Version 1.14.3
-- Questionnaire Témoignages : seules les zones d’indemnité en vigueur sont proposées ; la date de fin du VI est obligatoire (fin prévue si le VI est en cours)
-- Quartiers : les 7 plus choisis sont proposés, les autres s’ouvrent avec « Voir plus », rangés par ordre alphabétique dans un cadre à faire défiler, et la liste se filtre pendant la saisie
-- Résultats : l’estimation affichée à côté du budget est présentée comme une estimation à partir de sources de données publiques
-- Résultats : nouveau graphique « Évolution dans le temps » (satisfaction, indemnité adaptée, part qui épargne, loyer médian…), année par année, pour le monde, un pays ou une zone
-- Page Par pays : bloc « Quartiers les plus cités » avec choix de la zone d’indemnité et classement des quartiers
-- Affichage : retours à la ligne revus (libellés équilibrés sur deux lignes, repère « monde » placé sous le libellé, plus de mot isolé en fin de paragraphe)
-- Espace admin Témoignages : présentation simplifiée en trois onglets (témoignages à relire, tableau des réponses avec détail, quartiers à retirer en un clic)
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 
