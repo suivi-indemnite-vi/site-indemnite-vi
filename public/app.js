@@ -1969,8 +1969,8 @@ V.epargne=()=>{
   return `<section class="view"><h1>Simulateur d’épargne</h1>
   <p class="muted" style="margin:0;max-width:75ch">Combien pouvez-vous mettre de côté chaque mois et sur tout votre VI ? Choisissez votre zone : l’indemnité officielle et des dépenses estimées sont pré-remplies.</p>
   <div class="toolbar">${zoneSelector('epZone')}${modeToggle()}</div>
-  <div class="note"><strong>Montants pré-remplis : une estimation, à adapter à votre situation.</strong> Ils ont été déterminés avec le plus de soin possible, à partir d’indices officiels (INSEE, Banque mondiale, indices des prix et taux de change), pour un volontaire « type » : personne seule, locataire, mode de vie simple. Ils peuvent toutefois être différents pour votre situation personnelle (logement, quartier, mode de vie, prise en charge par l’entreprise) : il vous appartient de modifier chaque montant selon votre propre situation. <a href="/epargne-methodologie">Comment sont-ils calculés ?</a>
-    <br><span class="small">Le <a href="/epargne-comparaison">comparateur entre pays</a> reprend ces montants estimés (et non vos saisies) pour comparer l’épargne possible dans chaque pays pour une situation similaire. Rien de ce que vous saisissez n’est envoyé ni enregistré : tout disparaît en quittant la page.</span></div>
+  <div class="note"><strong>Montants estimés, à adapter.</strong> Calculés avec soin d’après des indices officiels, pour un volontaire « type » (seul, locataire). Modifiez-les selon votre situation. <a href="/epargne-methodologie">Comment ?</a>
+    <br><span class="small">Rien n’est enregistré. Le <a href="/epargne-comparaison">comparateur entre pays</a> utilise ces estimations, pas vos saisies.</span></div>
   ${warn?`<p class="small" style="margin:0">⚠ ${warn}</p>`:''}
   <div class="grid2">
     <div class="panel"><h2>Vos montants par mois</h2>
