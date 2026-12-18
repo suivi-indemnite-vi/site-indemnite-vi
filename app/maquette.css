@@ -399,7 +399,8 @@ footer.bot a{color:var(--muted)}
 .tchips label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px} .tchips button.tmore{border-style:dashed;color:var(--muted)}
 .tscale{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .tscale .tchips label{min-width:40px;justify-content:center;padding:6px 0}
 .tq{display:grid;gap:8px;border:0;padding:0;margin:0;min-width:0} .tq legend{font-weight:700;padding:0;margin-bottom:6px}
-#temForm textarea{width:100%} #temForm select{max-width:100%}
+#temForm label.tcheck{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:.92rem;font-weight:400;color:var(--fg);text-transform:none;letter-spacing:0;cursor:pointer} #temForm label.tcheck input{width:18px;height:18px;flex:none;margin:0}
+#temForm textarea{width:100%} #temForm .field{align-content:start} #temForm select{max-width:100%}
 .tsteps{display:flex;gap:6px} .tsteps span{flex:1;height:6px;border-radius:3px;background:var(--surface-2)} .tsteps span.on{background:var(--accent)}
 .tquote{margin:0;border-left:3px solid var(--accent);padding:2px 0 2px 12px;display:grid;gap:4px}
 @media (max-width:560px){ .tbar,.tnote{grid-template-columns:minmax(0,1fr) 4.6em} .tbar .tlab,.tnote .tlab{grid-column:1/-1} .tkpis{grid-template-columns:1fr 1fr} .tkpi b{font-size:1.4rem} }

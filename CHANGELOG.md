@@ -2,6 +2,9 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.14.2
+- Questionnaire Témoignages : la case « VI en cours » est alignée à côté de son texte, sous la date de fin
+
 ### Version 1.14.1
 - Accueil et feuille de route : le module à venir sur l’assurance santé s’appelle désormais « Assurance santé en VI »
 
