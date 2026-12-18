@@ -12,8 +12,9 @@ export const dynamic = 'force-dynamic';
 
 const Body = z.object({ quoi: z.enum(['jo', 'eco']) });
 const ETAPES = {
-  jo: [['Journal officiel', collectJo], ['Légifrance', collectLegifrance]],
-  eco: [['BCE', collectBce], ['Frankfurter', collectFrankfurter], ['Coût de la vie', () => collectPrix()]],
+  // Import manuel : toujours interrogé, quel que soit le calendrier (lib/collect/calendrier.ts)
+  jo: [['Journal officiel', () => collectJo(true)], ['Légifrance', () => collectLegifrance(true)]],
+  eco: [['BCE', collectBce], ['Frankfurter', collectFrankfurter], ['Coût de la vie', () => collectPrix(undefined, true)]],
 } as const;
 let enCours = false;   // un seul import à la fois
 

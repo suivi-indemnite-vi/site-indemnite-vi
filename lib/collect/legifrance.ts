@@ -6,6 +6,7 @@ import { asc } from 'drizzle-orm';
 import { getDb, schema } from '../db';
 import { checkVal, allOk } from '../checks';
 import { newEntry, log, fetchRetry, saveEntry } from './core';
+import { aInterrogerMaintenant } from './calendrier';
 
 const API = 'https://api.piste.gouv.fr/dila/legifrance/lf-engine-app/consult/getArticle';
 const FORMULE = 'LEGIARTI000043238842';   // décret 2000-1159, art. 18
@@ -25,8 +26,10 @@ export function traitementDe(texteBaremeB: string, im: number) {
   return m ? Number(m[1].replace(' ', '').replace(',', '.')) : null;
 }
 
-export async function collectLegifrance() {
-  const db = await getDb() as any, out = [];
+export async function collectLegifrance(force = false) {
+  const db = await getDb() as any, out: any[] = [];
+  // Fréquence (calendrier.ts) : le lundi, et le lendemain d'un échec
+  if (!force) { const a = await aInterrogerMaintenant(db, 'Légifrance (API PISTE)'); if (!a.oui) { console.log(`Légifrance : pas interrogé (${a.pourquoi})`); return out; } }
   const id = process.env.PISTE_CLIENT_ID, secret = process.env.PISTE_CLIENT_SECRET;
   const eT = newEntry('fixe', 'Légifrance (API PISTE)', 'Jeton d’accès OAuth', 'https://oauth.piste.gouv.fr/api/oauth/token', 'POST');
   if (!id || !secret) {
@@ -59,7 +62,10 @@ export async function collectLegifrance() {
   const e = newEntry('fixe', 'Légifrance (API PISTE)', 'Calcul de la part fixe', 'calcul à partir des 3 textes ci-dessus', 'calcul');
   const im = txt[last.sourceIndices] ? majoreDe244(txt[last.sourceIndices]) : null;
   const ann = im && txt[last.sourceTraitement] ? traitementDe(txt[last.sourceTraitement], im) : null;
-  if (!im || !ann) { e.status = 'fail'; e.err = 'Calcul impossible : indice ou traitement introuvable dans les textes reçus.'; e.todo = 'Le format des barèmes a peut-être changé : ouvrir les textes et saisir la part fixe à la main si besoin.'; log(e, 'err', e.err); }
+  const manquants = arts.filter(([aid]) => !txt[aid]).map(([, lab]) => lab);
+  // Texte non reçu (Légifrance n'a pas répondu) : le calcul n'est pas tenté, la cause est déjà signalée sur la requête du texte
+  if (manquants.length) { e.status = 'fail'; e.err = `Calcul non fait : texte non reçu (${manquants.join(', ')}).`; e.todo = 'Rien à faire : nouvel essai au prochain passage (le lendemain) ; la part fixe stockée reste utilisée.'; log(e, 'err', e.err); }
+  else if (!im || !ann) { e.status = 'fail'; e.err = 'Calcul impossible : indice ou traitement introuvable dans les textes reçus.'; e.todo = 'Le format des barèmes a peut-être changé : ouvrir les textes et saisir la part fixe à la main si besoin.'; log(e, 'err', e.err); }
   else {
     const pf = Math.floor(ann / 24 * 100 + 1e-9) / 100, raw = pf.toFixed(2), stored = Number(last.montant);
     const ck = checkVal('fixe', raw, depuis.slice(0, 7), true);

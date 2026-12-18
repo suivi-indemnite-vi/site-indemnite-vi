@@ -1,0 +1,1 @@
+ALTER TABLE "journal" ADD COLUMN "vu_le" timestamp with time zone;

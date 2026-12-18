@@ -127,6 +127,7 @@ export const journal = pgTable('journal', {
   etapes: jsonb('etapes').notNull(),       // [[horodatage, niveau, message]]
   cause: text('cause'),
   queFaire: text('que_faire'),
+  vuLe: timestamp('vu_le', { withTimezone: true }),   // échec « vu » dans l'espace admin : retiré de l'encadré rouge (la ligne reste)
 }, (t) => [index('journal_at').on(t.at)]);
 
 /** Messages du formulaire de contact (effacés après 60 jours). Aucun identifiant du visiteur n'y est stocké. */

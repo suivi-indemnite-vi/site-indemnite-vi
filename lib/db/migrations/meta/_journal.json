@@ -43,6 +43,13 @@
       "when": 1797556964686,
       "tag": "0005_valeurs_tres_grandes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797558390421,
+      "tag": "0006_journal_vu",
+      "breakpoints": true
     }
   ]
 }

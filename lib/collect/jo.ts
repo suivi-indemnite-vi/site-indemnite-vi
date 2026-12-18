@@ -8,6 +8,7 @@ import { getDb, schema } from '../db';
 import { checkVal, allOk } from '../checks';
 import { newEntry, log, fetchRetry, saveEntry, addHistory } from './core';
 import { addMonths } from '../format';
+import { aInterrogerMaintenant } from './calendrier';
 
 const BASE = 'https://echanges.dila.gouv.fr/OPENDATA/JORF/';
 const MONTHS: Record<string, number> = { janvier: 1, février: 2, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, août: 8, aout: 8, septembre: 9, octobre: 10, novembre: 11, décembre: 12, decembre: 12 };
@@ -50,8 +51,10 @@ export function parseEffet(text: string): string | null {
 
 type Texte = { cid: string; publi: string; signe: string; titre: string; articles: string[] };
 
-export async function collectJo() {
-  const db = await getDb() as any, out = [];
+export async function collectJo(force = false) {
+  const db = await getDb() as any, out: any[] = [];
+  // Fréquence (calendrier.ts) : chaque jour autour de la parution de l'arrêté trimestriel, sinon le lundi ; les fichiers non lus sont rattrapés
+  if (!force) { const a = await aInterrogerMaintenant(db, 'Journal officiel (DILA)'); if (!a.oui) { console.log(`Journal officiel : pas interrogé (${a.pourquoi})`); return out; } }
   const eL = newEntry('geo', 'Journal officiel (DILA)', 'Liste des fichiers du Journal officiel', BASE);
   const lst = await fetchRetry(eL, BASE);
   if (!lst) { eL.err = 'Le site de la DILA n’a pas répondu.'; eL.todo = 'Rien à faire : les fichiers manqués seront relus au prochain passage.'; await saveEntry(eL); return [eL]; }

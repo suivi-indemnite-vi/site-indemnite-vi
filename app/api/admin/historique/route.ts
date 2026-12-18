@@ -18,15 +18,19 @@ const NB = new Set([30, 100, 300]);
 const typeIs = (t: string) => or(eq(schema.historique.donnee, t), like(schema.historique.donnee, `${t}-%`));
 
 /**
- * Historique des modifications, filtré par le serveur (donnée, zone ou devise, origine, contrôle) et limité aux 30, 100 ou
+ * Historique des modifications, filtré par le serveur (donnée, zone ou devise, origine, contrôle, période) et limité aux 30, 100 ou
  * 300 lignes les plus récentes : l'espace admin ne télécharge que ce qu'il affiche, quelle que soit la taille de la table.
  */
 export async function GET(req: Request) {
   const g = await guardAdmin(req); if (g) return g;
   const q = new URL(req.url).searchParams, db = await getDb() as any, H = schema.historique;
   const t = q.get('t') || '', z = q.get('z') || '', o = q.get('o') || '', c = q.get('c') || '', n = NB.has(Number(q.get('n'))) ? Number(q.get('n')) : 30;
+  // Période : jours de Montréal (AAAA-MM-JJ), « du » et « au » compris, l'un ou l'autre facultatif
+  const jour = (k: string) => { const v = q.get(k) || ''; return /^\d{4}-\d\d-\d\d$/.test(v) ? v : ''; }, du = jour('du'), au = jour('au');
+  const jourMtl = sql`(${H.at} AT TIME ZONE 'America/Toronto')::date`;
   const conds = [t ? typeIs(t) : undefined, z ? eq(H.cle, z) : undefined, o ? eq(H.origine, o) : undefined,
-    c === 'ko' ? eq(H.enregistree, 0) : c === 'ok' ? eq(H.enregistree, 1) : undefined].filter(Boolean);
+    c === 'ko' ? eq(H.enregistree, 0) : c === 'ok' ? eq(H.enregistree, 1) : undefined,
+    du ? sql`${jourMtl} >= ${du}::date` : undefined, au ? sql`${jourMtl} <= ${au}::date` : undefined].filter(Boolean);
   const where = conds.length ? and(...conds) : undefined;
   const [rows, [{ total }], [{ nKo }], keys] = await Promise.all([
     db.select().from(H).where(where).orderBy(desc(H.at), desc(H.id)).limit(n),

@@ -10,6 +10,7 @@ import { newEntry, log, fetchRetry, saveEntry, addHistory, type Entry } from './
 import { addMonths } from '../format';
 import { readXlsx, excelMonth } from './xlsx';
 import { SERIES, SOURCES, seriesNationales, type Serie, type Src } from './series-prix';
+import { chargerEtats, aInterroger, regleDe } from './calendrier';
 
 /** Un point d'une série : niveau de l'indice (v), ou rapport au mois précédent (r = 1,004 pour +0,4 %) */
 type Pt = { m: string; v?: number; r?: number };
@@ -304,9 +305,10 @@ async function basesFmi(e: Entry) {
   return out;
 }
 
-/** Collecte de toutes les sources (ou de celles demandées) */
-export async function collectPrix(seules?: Src[]) {
+/** Collecte de toutes les sources (ou de celles demandées) ; « force » (import manuel) ignore le calendrier de calendrier.ts */
+export async function collectPrix(seules?: Src[], force = false) {
   const db = await getDb() as any, out: Entry[] = [], expected = addMonths(curMonth(), -1);
+  const etats = force ? null : (await chargerEtats(db)).etats;
   const all = [...SERIES, ...seriesNationales()];
   const lastRows = await db.select({ zone: schema.coutVie.zone, mois: schema.coutVie.mois }).from(schema.coutVie);
   const last = new Map<string, string | null>(); for (const r of lastRows) if (!last.has(r.zone) || r.mois > last.get(r.zone)!) last.set(r.zone, r.mois);
@@ -314,6 +316,7 @@ export async function collectPrix(seules?: Src[]) {
     if (seules && !seules.includes(src)) continue;
     const series = all.filter((s) => s.src === src); if (!series.length) continue;
     if (series.every((s) => (last.get(s.cle) ?? '') >= expected)) continue;   // tout est à jour : pas d'appel inutile
+    if (etats) { const a = aInterroger(regleDe(SOURCES[src].nom), new Date(), etats.get(SOURCES[src].nom) ?? { passages: [] }); if (!a.oui) { console.log(`${SOURCES[src].nom} : pas interrogé (${a.pourquoi})`); continue; } }
     const e = newEntry('cpi', SOURCES[src].nom, `Indice des prix à la consommation · ${series.length > 3 ? series.length + ' séries' : series.map((s) => s.lib).join(', ')}`, SOURCES[src].url);
     let lu: Lu | null = null;
     try { lu = await R[src](e, series, last); } catch (ex: any) { log(e, 'err', `Lecture impossible : ${ex?.message ?? ex}`); }
