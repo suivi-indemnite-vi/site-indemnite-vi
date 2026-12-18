@@ -171,3 +171,31 @@ export const votes = pgTable('votes', {
   reseau: text('reseau').notNull(),        // adresse IP hachée
   sens: integer('sens').notNull(),         // 1 (positif) ou -1 (négatif)
 }, (t) => [index('votes_proposition').on(t.propositionId), index('votes_votant').on(t.votant), index('votes_reseau').on(t.reseau)]);
+
+/**
+ * Module Témoignages : réponses au questionnaire des volontaires. Aucune donnée d'identité (ni nom, ni e-mail, ni adresse IP).
+ * Les statistiques publiques sont calculées par groupe (monde, pays, zone) à partir d'un nombre minimal de réponses.
+ */
+export const temoignages = pgTable('temoignages', {
+  id: serial('id').primaryKey(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  type: text('type').notNull(),            // vie | via
+  zone: text('zone').notNull(),            // zone d'indemnité
+  pays: text('pays').notNull(),
+  debut: text('debut').notNull(),          // AAAA-MM
+  fin: text('fin'),                        // AAAA-MM, vide = VI en cours
+  quartier: text('quartier'),              // facultatif ; proposé aux suivants quand plusieurs réponses le citent
+  devise: text('devise').notNull(),        // monnaie de saisie des montants
+  reponses: jsonb('reponses').notNull(),   // réponses à choix et notes
+  montants: jsonb('montants').notNull(),   // dépenses mensuelles dans la monnaie de saisie
+  eur: jsonb('eur').notNull(),             // les mêmes, converties en euros à l'envoi
+  texte: text('texte'),                    // témoignage libre facultatif
+  statut: text('statut').notNull().default('aucun'),   // aucun (pas de texte) | attente | publie | refuse
+}, (t) => [index('temoignages_zone').on(t.zone), index('temoignages_at').on(t.at)]);
+
+/** Limite d'une réponse par personne tous les 6 mois : empreintes anonymisées (cookie, connexion + appareil), effacées ensuite */
+export const temoignagesLimites = pgTable('temoignages_limites', {
+  id: serial('id').primaryKey(),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  cle: text('cle').notNull(),
+}, (t) => [index('temoignages_limites_cle').on(t.cle)]);

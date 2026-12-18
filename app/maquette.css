@@ -385,3 +385,21 @@ footer.bot a{color:var(--muted)}
 .epbar{display:flex;height:18px;border-radius:6px;overflow:hidden;background:var(--surface-2);margin:6px 0}
 .eplegend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 12px;font-size:.88rem}
 .eplegend li{display:flex;align-items:center;gap:6px} .eplegend i{width:10px;height:10px;border-radius:2px;flex:none} .eplegend .num{margin-left:auto}
+.tbars,.tnotes,.tbuds{display:grid;gap:7px}
+.tbar,.tnote{display:grid;grid-template-columns:minmax(0,11fr) minmax(0,9fr) 4.6em;gap:8px;align-items:center;font-size:.9rem}
+.ttrack,.tstack{height:12px;border-radius:6px;background:var(--surface-2);overflow:hidden} .ttrack>span{display:block;height:100%;background:var(--accent);border-radius:6px} .tstack{display:flex}
+.tval{text-align:right;white-space:nowrap} .tsub{margin:6px 0 0;font-size:.9rem}
+.tbud{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:baseline} .tbud>.small{grid-column:1/-1}
+.tkpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.tkpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;display:grid;gap:2px;align-content:start} .tkpi b{font-family:var(--font-display);font-size:1.7rem;line-height:1.1}
+.tchips{display:flex;flex-wrap:wrap;gap:8px}
+.tchips label,.tchips button{position:relative;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:6px 13px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--fg);font:inherit;font-size:.92rem;cursor:pointer}
+.tchips input{position:absolute;opacity:0;pointer-events:none}
+.tchips label:has(input:checked),.tchips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:700}
+.tchips label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px} .tchips button.tmore{border-style:dashed;color:var(--muted)}
+.tscale{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .tscale .tchips label{min-width:40px;justify-content:center;padding:6px 0}
+.tq{display:grid;gap:8px;border:0;padding:0;margin:0;min-width:0} .tq legend{font-weight:700;padding:0;margin-bottom:6px}
+#temForm textarea{width:100%} #temForm select{max-width:100%}
+.tsteps{display:flex;gap:6px} .tsteps span{flex:1;height:6px;border-radius:3px;background:var(--surface-2)} .tsteps span.on{background:var(--accent)}
+.tquote{margin:0;border-left:3px solid var(--accent);padding:2px 0 2px 12px;display:grid;gap:4px}
+@media (max-width:560px){ .tbar,.tnote{grid-template-columns:minmax(0,1fr) 4.6em} .tbar .tlab,.tnote .tlab{grid-column:1/-1} .tkpis{grid-template-columns:1fr 1fr} .tkpi b{font-size:1.4rem} }
