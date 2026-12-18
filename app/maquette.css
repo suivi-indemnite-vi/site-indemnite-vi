@@ -386,7 +386,9 @@ footer.bot a{color:var(--muted)}
 .eplegend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 12px;font-size:.88rem}
 .eplegend li{display:flex;align-items:center;gap:6px} .eplegend i{width:10px;height:10px;border-radius:2px;flex:none} .eplegend .num{margin-left:auto}
 .tbars,.tnotes,.tbuds{display:grid;gap:7px}
-.tbar,.tnote{display:grid;grid-template-columns:minmax(0,11fr) minmax(0,9fr) 4.6em;gap:8px;align-items:center;font-size:.9rem}
+.tbar,.tnote{display:grid;grid-template-columns:minmax(0,12fr) minmax(0,8fr) 4.6em;gap:8px;align-items:center;font-size:.9rem}
+.tlab{text-wrap:balance;line-height:1.3} .tlab .tref{display:block;white-space:nowrap;font-size:.78rem;color:var(--muted)}
+.view p,.view li,.view td,.view label,.view .note,.tquote{text-wrap:pretty} .tkpi span,.tsub{text-wrap:balance}
 .ttrack,.tstack{height:12px;border-radius:6px;background:var(--surface-2);overflow:hidden} .ttrack>span{display:block;height:100%;background:var(--accent);border-radius:6px} .tstack{display:flex}
 .tval{text-align:right;white-space:nowrap} .tsub{margin:6px 0 0;font-size:.9rem}
 .tbud{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:baseline} .tbud>.small{grid-column:1/-1}
@@ -403,4 +405,7 @@ footer.bot a{color:var(--muted)}
 #temForm textarea{width:100%} #temForm .field{align-content:start} #temForm select{max-width:100%}
 .tsteps{display:flex;gap:6px} .tsteps span{flex:1;height:6px;border-radius:3px;background:var(--surface-2)} .tsteps span.on{background:var(--accent)}
 .tquote{margin:0;border-left:3px solid var(--accent);padding:2px 0 2px 12px;display:grid;gap:4px}
+.tqlist .tqx{display:none;min-height:34px;padding:4px 11px;font-size:.85rem} .tqlist.open .tqx,.tqlist .tqx.hit{display:inline-flex} .tqlist button.miss,.tqlist.open button.miss{display:none}
+.tqlist.open{max-height:210px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2)}
+.tadm{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 28px;font-size:.86rem} .tadm ul{margin:4px 0 0;padding:0;list-style:none} .tadm li{display:flex;justify-content:space-between;gap:14px;padding:4px 0;border-bottom:1px solid var(--line);text-wrap:balance} .tadm li>span{color:var(--muted)} .tadm li>strong{text-align:right;max-width:55%}
 @media (max-width:560px){ .tbar,.tnote{grid-template-columns:minmax(0,1fr) 4.6em} .tbar .tlab,.tnote .tlab{grid-column:1/-1} .tkpis{grid-template-columns:1fr 1fr} .tkpi b{font-size:1.4rem} }

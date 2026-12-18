@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { TEM_Q, TEM_SEUIL, temStats, temValider } from '../lib/temoignages-commun';
+import { TEM_Q, TEM_SEUIL, temStats, temValider, temZonesActives } from '../lib/temoignages-commun';
 import { accesValide, creerJeton, jetonValide, JETON_MS } from '../lib/temoignages';
 
+const actif = { vie: [1000, 1000], via: [null, null] };
 const ctx = { zones: { 'CANADA (AUTRES VILLES)': { p: 'CANADA', d: 'CAD' }, 'CANADA (TORONTO)': { p: 'CANADA', d: 'CAD' }, JAPON: { p: 'JAPON', d: 'JPY' } }, mois: '2026-12', fx: (d: string) => (d === 'CAD' ? 1.6 : null) };
 const reponses = () => Object.fromEntries(TEM_Q.map((Q: any) => [Q.k, Q.t === 'note' ? 4 : Q.t === 'un' ? Q.o[0][0] : [Q.o[0][0]]]));
-const corps = (plus: object = {}) => ({ type: 'vie', zone: 'CANADA (AUTRES VILLES)', debut: '2026-01', fin: null, quartier: 'Plateau', dev: 'CAD', m: { log: 1600, ali: 480 }, r: reponses(), texte: '', ...plus });
+const corps = (plus: object = {}) => ({ type: 'vie', zone: 'CANADA (AUTRES VILLES)', debut: '2026-01', fin: '2026-12', quartier: 'Plateau', dev: 'CAD', m: { log: 1600, ali: 480 }, r: reponses(), texte: '', ...plus });
 const ligne = (plus: object = {}, id = 1) => ({ ...(temValider(corps(plus), ctx) as any).row, id, statut: 'aucun' });
 
 describe('témoignages : question d’entrée et jeton', () => {
@@ -30,8 +31,9 @@ describe('témoignages : contrôle d’une réponse', () => {
   it('refuse zone inconnue, dates impossibles, question sans réponse, choix inventé', () => {
     const err = (p: object) => (temValider(corps(p), ctx) as any).error;
     expect(err({ zone: 'ATLANTIDE' })).toBeTruthy(); expect(err({ zone: 'constructor' })).toBeTruthy();
-    expect(err({ debut: '2027-01' })).toBeTruthy(); expect(err({ debut: '2024-01' })).toMatch(/24 mois/);
-    expect(err({ fin: '2025-12' })).toBeTruthy(); expect(err({ debut: '2024-01', fin: '2025-06' })).toBeUndefined();
+    expect(err({ debut: '2027-01', fin: '2027-06' })).toBeTruthy(); expect(err({ debut: '2024-01' })).toMatch(/24 mois/);
+    expect(err({ fin: '2025-12' })).toMatch(/avant son début/); expect(err({ fin: null })).toMatch(/mois de fin/); expect(err({ fin: '' })).toMatch(/mois de fin/);
+    expect(err({ debut: '2024-01', fin: '2025-06' })).toBeUndefined(); expect(err({ debut: '2026-06', fin: '2028-05' })).toBeUndefined();   // fin prévue dans le futur : VI en cours
     expect(err({ r: { ...reponses(), logt: undefined } })).toBeTruthy(); expect(err({ r: { ...reponses(), logt: 'chateau' } })).toBeTruthy();
     expect(err({ r: { ...reponses(), global: 6 } })).toBeTruthy(); expect(err({ r: { ...reponses(), aide: ['logement', 'rien'] } })).toMatch(/ne se combine pas/);
     expect(err({ m: { ali: 100 } })).toMatch(/loyer/); expect(err({ m: { log: -5 } })).toBeTruthy(); expect(err({ m: { log: 9_000_000 } })).toMatch(/trop élevé/);
@@ -42,6 +44,13 @@ describe('témoignages : contrôle d’une réponse', () => {
     expect(err({ quartier: '<script>' })).toBeTruthy(); expect(err({ quartier: 'www.exemple.com' })).toBeTruthy(); expect(err({ quartier: 'Côte-des-Neiges' })).toBeUndefined();
     expect(err({ texte: 'trop court' })).toBeTruthy(); expect(err({ texte: 'Voir https://exemple.com pour en savoir plus sur mon expérience.' })).toMatch(/lien/);
     expect((temValider(corps({ texte: 'Un témoignage suffisamment long pour être accepté par le contrôle.' }), ctx) as any).row.texte).toContain('témoignage');
+  });
+});
+
+describe('témoignages : zones proposées', () => {
+  it('seules les zones qui ont une indemnité aujourd’hui sont gardées', () => {
+    const z = temZonesActives({ CANADA: { p: 'CANADA', d: 'CAD', vie: [900, null, null], via: [null, null, null] }, 'CANADA (TORONTO)': { p: 'CANADA', d: 'CAD', ...actif }, VIA_SEUL: { p: 'X', d: 'EUR', vie: [null], via: [1200] } });
+    expect(Object.keys(z)).toEqual(['CANADA (TORONTO)', 'VIA_SEUL']);
   });
 });
 
@@ -63,6 +72,7 @@ describe('témoignages : statistiques publiques', () => {
     expect(z.n).toBe(7); expect(z.q.logt[(TEM_Q[0] as any).o[0][0]]).toBe(7); expect(z.notes.global.moy).toBe(4); expect(z.m.log.med).toBe(1000);
     expect(z.m.ali).toBeUndefined();   // montant renseigné par moins de 5 personnes : pas de médiane
     expect(s.quartiers['CANADA (AUTRES VILLES)'].map((q: any) => q[0])).toEqual(['Mile End', 'Plateau']);   // « Seul » : une seule réponse, jamais proposé
+    expect(z.parAn['2026'].n).toBe(7); expect(z.parAn['2026'].global).toBe(4); expect(Object.keys(z.parAn)).toEqual(['2026']);
     expect(s.textes).toHaveLength(1); expect(s.textes[0].texte).toMatch(/publié/); expect(s.textes[0]).not.toHaveProperty('id');
     expect(JSON.stringify(s)).not.toContain('en attente de relecture');
   });

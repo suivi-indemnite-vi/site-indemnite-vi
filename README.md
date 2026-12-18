@@ -333,6 +333,15 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.14.3
+- Questionnaire Témoignages : seules les zones d’indemnité en vigueur sont proposées ; la date de fin du VI est obligatoire (fin prévue si le VI est en cours)
+- Quartiers : les 7 plus choisis sont proposés, les autres s’ouvrent avec « Voir plus », rangés par ordre alphabétique dans un cadre à faire défiler, et la liste se filtre pendant la saisie
+- Résultats : l’estimation affichée à côté du budget est présentée comme une estimation à partir de sources de données publiques
+- Résultats : nouveau graphique « Évolution dans le temps » (satisfaction, indemnité adaptée, part qui épargne, loyer médian…), année par année, pour le monde, un pays ou une zone
+- Page Par pays : bloc « Quartiers les plus cités » avec choix de la zone d’indemnité et classement des quartiers
+- Affichage : retours à la ligne revus (libellés équilibrés sur deux lignes, repère « monde » placé sous le libellé, plus de mot isolé en fin de paragraphe)
+- Espace admin Témoignages : présentation simplifiée en trois onglets (témoignages à relire, tableau des réponses avec détail, quartiers à retirer en un clic)
+
 ### Version 1.14.2
 - Questionnaire Témoignages : la case « VI en cours » est alignée à côté de son texte, sous la date de fin
 
@@ -353,11 +362,6 @@ Deux branches seulement :
 - Comparaison de l’épargne entre pays pour une situation similaire : carte selon la donnée choisie (épargne, part épargnée, dépenses ou indemnité) et classement de toutes les zones, triable en cliquant sur le nom de chaque colonne
 - Logement pris en charge par l’entreprise : aide au logement dans le simulateur et case « logement pris en charge à 100 % » dans la comparaison, avec la réduction de 20 % de l’indemnité géographique
 - Nouvelle page « Méthodologie de l’épargne » : calcul, sources et limites des estimations
-
-### Version 1.12.2
-- Journal des requêtes : date et heure (Montréal) de chaque problème dans l’encadré rouge, du plus récent au plus ancien
-- Espace admin : bloc « Prochaines requêtes » replié par défaut (une ligne de résumé, clic pour le détail)
-- Coût de la vie : quand le FMI change l’année de base d’un indice sans mois commun avec l’ancienne (Libye : base 2008 puis base 2024), les nouveaux mois sont désormais raccordés automatiquement au lieu d’être refusés
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

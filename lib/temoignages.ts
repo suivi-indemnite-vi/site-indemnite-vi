@@ -4,7 +4,7 @@ import { getDb, schema } from './db';
 import { buildExports } from './export';
 import { clientKeys, clesLimite, readCookie } from './auth';
 import { nettoyerTexte } from './contact';
-import { TEM_DELAI_MOIS, temStats, temValider } from './temoignages-commun';
+import { TEM_DELAI_MOIS, temCleQuartier, temStats, temValider, temZonesActives } from './temoignages-commun';
 
 /**
  * Module Témoignages : questionnaire des volontaires.
@@ -54,7 +54,7 @@ export async function prochaineReponse(req: Request, cles: string[]): Promise<Da
 export async function contexte() {
   const { histo } = await buildExports() as any, mois = new Date().toISOString().slice(0, 7);
   const fx = (dev: string) => { const a = histo.fx?.[dev]; if (!a) return null; for (let i = histo.months.length - 1; i >= 0; i--) if (histo.months[i] <= mois && a[i] != null) return a[i]; return null; };
-  return { zones: histo.zones as Record<string, { p: string; d: string }>, mois, fx };
+  return { zones: temZonesActives(histo.zones) as Record<string, { p: string; d: string }>, mois, fx };
 }
 
 let cache: { at: number; stats: unknown } | null = null;
@@ -90,13 +90,20 @@ export async function listerAdmin() {
   const db = await getDb() as any;
   return (await db.select().from(schema.temoignages).orderBy(desc(schema.temoignages.at)).limit(1000)).map(ligne);
 }
-export async function actionAdmin(id: number, action: 'publier' | 'refuser' | 'quartier' | 'supprimer') {
+export async function actionAdmin(id: number, action: 'publier' | 'refuser' | 'supprimer') {
   const db = await getDb() as any, t = schema.temoignages;
   const [r] = await db.select().from(t).where(eq(t.id, id)).limit(1);
   if (!r) return { error: 'Réponse introuvable.' };
   if (action === 'supprimer') await db.delete(t).where(eq(t.id, id));
-  else if (action === 'quartier') await db.update(t).set({ quartier: null }).where(eq(t.id, id));
   else { if (!r.texte) return { error: 'Cette réponse n’a pas de témoignage.' }; await db.update(t).set({ statut: action === 'publier' ? 'publie' : 'refuse' }).where(eq(t.id, id)); }
   viderCache();
   return { ok: true as const };
+}
+/** Retire un quartier de toutes les réponses d'une zone (faute de frappe, texte déplacé) : il n'est plus proposé, les réponses restent */
+export async function retirerQuartier(zone: string, nom: string) {
+  const db = await getDb() as any, t = schema.temoignages, cle = temCleQuartier(nom);
+  const ids = (await db.select().from(t).where(eq(t.zone, zone))).filter((r: any) => r.quartier && temCleQuartier(r.quartier) === cle).map((r: any) => r.id);
+  if (ids.length) await db.update(t).set({ quartier: null }).where(inArray(t.id, ids));
+  viderCache();
+  return { ok: true as const, n: ids.length };
 }

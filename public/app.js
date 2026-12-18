@@ -297,6 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.14.3', d:'', items:['Questionnaire Témoignages : seules les zones d’indemnité en vigueur sont proposées ; la date de fin du VI est obligatoire (fin prévue si le VI est en cours)', 'Quartiers : les 7 plus choisis sont proposés, les autres s’ouvrent avec « Voir plus », rangés par ordre alphabétique dans un cadre à faire défiler, et la liste se filtre pendant la saisie', 'Résultats : l’estimation affichée à côté du budget est présentée comme une estimation à partir de sources de données publiques', 'Résultats : nouveau graphique « Évolution dans le temps » (satisfaction, indemnité adaptée, part qui épargne, loyer médian…), année par année, pour le monde, un pays ou une zone', 'Page Par pays : bloc « Quartiers les plus cités » avec choix de la zone d’indemnité et classement des quartiers', 'Affichage : retours à la ligne revus (libellés équilibrés sur deux lignes, repère « monde » placé sous le libellé, plus de mot isolé en fin de paragraphe)', 'Espace admin Témoignages : présentation simplifiée en trois onglets (témoignages à relire, tableau des réponses avec détail, quartiers à retirer en un clic)']},
   {v:'1.14.2', d:'', items:['Questionnaire Témoignages : la case « VI en cours » est alignée à côté de son texte, sous la date de fin']},
   {v:'1.14.1', d:'', items:['Accueil et feuille de route : le module à venir sur l’assurance santé s’appelle désormais « Assurance santé en VI »']},
   {v:'1.14.0', d:'', items:['Nouveau module « Témoignages de VI » : questionnaire anonyme pour les volontaires en cours ou anciens (logement, budget, transports, fins de mois, satisfaction), avec un témoignage libre facultatif relu avant publication', 'Résultats visibles par tous : statistiques du monde entier (carte et classement des pays), puis par pays et par zone, comparées aux estimations du module Épargne ; un groupe ne s’affiche qu’à partir de 5 réponses', 'Réponses réservées aux volontaires : question d’entrée avec vérification anti-robot, une réponse par personne tous les 6 mois, aucun nom ni e-mail demandé', 'Quartier de résidence : les quartiers les plus choisis sont proposés, un nouveau quartier s’ajoute quand deux personnes l’indiquent', 'Espace admin : nouveau module « Témoignages » pour relire les témoignages, retirer un quartier ou supprimer une réponse']},
@@ -2187,6 +2188,9 @@ const TEM_Q=[
   {k:'reco', s:'satisf', t:'un', q:'Recommanderiez-vous cette destination à un futur volontaire ?', o:[['oui','Oui, sans hésiter'],['plutot','Plutôt oui'],['plutotnon','Plutôt non'],['non','Non']]},
   {k:'suite', s:'satisf', t:'un', q:'Après votre VI (réalisé ou envisagé)', o:[['surplace','Embauche sur place, même structure'],['groupe','Embauche ailleurs, même structure'],['autre','Emploi chez un autre employeur'],['etudes','Reprise d’études'],['recherche','Recherche d’emploi'],['nsp','Je ne sais pas encore']]},
 ];
+const temMoisCourant=()=>new Date().toISOString().slice(0,7);
+// Zones proposées : seulement celles qui ont une indemnité aujourd'hui (les zones retirées des arrêtés sont écartées)
+const temZonesActives=zones=>Object.fromEntries(Object.entries(zones).filter(([,Z])=>[Z.vie,Z.via].some(a=>Array.isArray(a)&&a.slice(-2).some(v=>v!=null))));
 const temMoisN=m=>{ const [y,mm]=m.split('-').map(Number); return y*12+mm-1; };
 const temCleQuartier=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 // Contrôle d'une réponse. ctx = {zones:{ZONE:{p:pays,d:monnaie}}, mois:'AAAA-MM' (mois en cours), fx:monnaie=>unités pour 1 € (ou null)}
@@ -2197,10 +2201,10 @@ function temValider(b,ctx){
   const Z=typeof b.zone==='string'&&Object.prototype.hasOwnProperty.call(ctx.zones,b.zone)?ctx.zones[b.zone]:null; if(!Z) return err('Choisissez votre pays et votre zone.');
   const re=/^\d{4}-(0[1-9]|1[0-2])$/;
   if(typeof b.debut!=='string'||!re.test(b.debut)||b.debut<'2010-01'||b.debut>ctx.mois) return err('Vérifiez le mois de début de votre VI.');
-  const fin=b.fin==null||b.fin===''?null:b.fin;
-  if(fin!==null&&(typeof fin!=='string'||!re.test(fin)||fin<b.debut)) return err('Vérifiez le mois de fin de votre VI.');
-  if(fin!==null&&fin>ctx.mois) return err('Si votre VI n’est pas terminé, cochez « VI en cours ».');
-  if(temMoisN(fin??ctx.mois)-temMoisN(b.debut)+1>TEM_DUREE_MAX) return err(`Un VI dure ${TEM_DUREE_MAX} mois au plus : vérifiez les dates.`);
+  const fin=b.fin;
+  if(typeof fin!=='string'||!re.test(fin)) return err('Indiquez le mois de fin de votre VI (la fin prévue s’il est en cours).');
+  if(fin<b.debut) return err('La fin du VI ne peut pas être avant son début.');
+  if(temMoisN(fin)-temMoisN(b.debut)+1>TEM_DUREE_MAX) return err(`Un VI dure ${TEM_DUREE_MAX} mois au plus : vérifiez les dates.`);
   let quartier=null;
   if(b.quartier!=null&&String(b.quartier).trim()){ const q=String(b.quartier).normalize('NFC').replace(/\s+/g,' ').trim();
     if(q.length<2||q.length>40||!/^[\p{L}\p{N}][\p{L}\p{M}\p{N}' ’\-\/]*$/u.test(q)||/www|http/i.test(q)) return err('Quartier : 2 à 40 caractères ; lettres, chiffres, espaces et tirets seulement.');
@@ -2231,17 +2235,22 @@ function temValider(b,ctx){
 function temMed(v,p=0.5){ const a=[...v].sort((x,y)=>x-y), i=(a.length-1)*p, lo=Math.floor(i), hi=Math.ceil(i); return Math.round(a[lo]+(a[hi]-a[lo])*(i-lo)); }
 // Statistiques d'un groupe de réponses (le groupe compte déjà au moins TEM_SEUIL réponses)
 function temAgreger(rows){
-  const n=rows.length, a={n, vie:rows.filter(x=>x.type==='vie').length, enCours:rows.filter(x=>!x.fin).length, q:{}, notes:{}, m:{}, parLogt:{}};
+  const n=rows.length, auj=temMoisCourant(), a={n, vie:rows.filter(x=>x.type==='vie').length, enCours:rows.filter(x=>!x.fin||x.fin>=auj).length, q:{}, notes:{}, m:{}, parLogt:{}};
   for(const Q of TEM_Q){
     if(Q.t==='note'){ const d=[0,0,0,0,0]; rows.forEach(x=>{ const v=x.r[Q.k]; if(v>=1&&v<=5) d[v-1]++; });
       const c=d.reduce((s,x)=>s+x,0); a.notes[Q.k]={n:c, moy:c?Math.round(d.reduce((s,x,i)=>s+x*(i+1),0)/c*100)/100:null, d}; }
     else { const o={}; Q.o.forEach(([c])=>o[c]=0); rows.forEach(x=>{ const v=x.r[Q.k]; (Array.isArray(v)?v:[v]).forEach(c=>{ if(c in o) o[c]++; }); }); a.q[Q.k]=o; } }
   for(const [c] of TEM_POSTES){ const v=rows.map(x=>x.m[c]).filter(x=>x!=null); if(v.length>=TEM_SEUIL) a.m[c]={n:v.length, med:temMed(v), q1:temMed(v,0.25), q3:temMed(v,0.75)}; }
   const tot=rows.filter(x=>TEM_POSTES.every(([c])=>x.m[c]!=null)).map(x=>TEM_POSTES.reduce((s,[c])=>s+x.m[c],0)); if(tot.length>=TEM_SEUIL) a.tot={n:tot.length, med:temMed(tot)};
-  const du=rows.filter(x=>x.fin).map(x=>temMoisN(x.fin)-temMoisN(x.debut)+1); if(du.length>=TEM_SEUIL) a.duree=temMed(du);
+  const du=rows.filter(x=>x.fin&&x.fin<auj).map(x=>temMoisN(x.fin)-temMoisN(x.debut)+1); if(du.length>=TEM_SEUIL) a.duree=temMed(du);
   // Croisement : situation selon le type de logement (seulement les types comptant assez de réponses)
   TEM_Q.find(Q=>Q.k==='logt').o.forEach(([c])=>{ const g=rows.filter(x=>x.r.logt===c); if(g.length<TEM_SEUIL) return; const l=g.map(x=>x.m.log).filter(x=>x!=null);
     a.parLogt[c]={n:g.length, epargne:Math.round(g.filter(x=>x.r.finmois==='conf'||x.r.finmois==='peu').length/g.length*100), adapt:Math.round(g.reduce((s,x)=>s+x.r.adapt,0)/g.length*10)/10, loyer:l.length>=TEM_SEUIL?temMed(l):null}; });
+  // Évolution : une réponse compte pour chaque année civile couverte par le VI ; seules les années comptant assez de réponses sont gardées
+  a.parAn={}; const ans={};
+  rows.forEach(x=>{ const f=x.fin&&x.fin<auj?x.fin:auj; for(let y=+x.debut.slice(0,4); y<=+f.slice(0,4); y++) (ans[y]??=[]).push(x); });
+  Object.entries(ans).forEach(([y,g])=>{ if(g.length<TEM_SEUIL) return; const l=g.map(x=>x.m.log).filter(x=>x!=null), moy=k=>Math.round(g.reduce((s,x)=>s+x.r[k],0)/g.length*100)/100, part=(k,c)=>Math.round(g.filter(x=>c.includes(x.r[k])).length/g.length*100);
+    a.parAn[y]={n:g.length, global:moy('global'), adapt:moy('adapt'), vie:moy('vie'), secu:moy('secu'), ep:part('finmois',['conf','peu']), reco:part('reco',['oui','plutot']), loyer:l.length>=TEM_SEUIL?temMed(l):null}; });
   return a;
 }
 // Tout ce que le site public reçoit : uniquement des totaux par groupe, les quartiers cités plusieurs fois et les témoignages publiés
@@ -2255,7 +2264,7 @@ function temStats(rows){
     const li=Object.values(k).filter(e=>e.n>=TEM_QUARTIER_MIN).map(e=>[Object.entries(e.f).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0]))[0][0], e.n]).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0]));
     if(li.length) quartiers[z]=li; }));
   const textes=rows.filter(x=>x.texte&&x.statut==='publie').sort((x,y)=>(y.id||0)-(x.id||0)).slice(0,300)
-    .map(x=>({pays:x.pays, zone:x.zone, type:x.type, de:x.debut.slice(0,4), a:x.fin?x.fin.slice(0,4):null, note:x.r.global, texte:x.texte}));
+    .map(x=>({pays:x.pays, zone:x.zone, type:x.type, de:x.debut.slice(0,4), a:(x.fin||x.debut).slice(0,4), cours:!x.fin||x.fin>=temMoisCourant(), note:x.r.global, texte:x.texte}));
   return {seuil:TEM_SEUIL, n:rows.length, nPays:Object.keys(pays).length, monde:grp(rows), pays, quartiers, textes};
 }
 /* TEM_COMMUN_FIN */
@@ -2272,7 +2281,7 @@ const temStore={
   adminCharger(force){ if((st.temAdm!==undefined&&!force)||st.temAdmLoad) return; st.temAdmLoad=true; if(st.temAdm===undefined) st.temAdm=null;
     getJson('/api/admin/temoignages').then(d=>{ st.temAdm=d; }).catch(e=>{ if(e&&e.blocked) return blockNow(e.blocked.until); st.temAdm={indisponible:true}; })
       .finally(()=>{ st.temAdmLoad=false; if(st.vue==='admin'||st.vue==='admin-temoignages') render(); }); },
-  adminAction(id,action){ return apiPost('/api/admin/temoignages',{id,action}).then(r=>{ if(r.blocked) blockNow(r.until); return r; }); },
+  adminAction(p){ return apiPost('/api/admin/temoignages',p).then(r=>{ if(r.blocked) blockNow(r.until); return r; }); },
 };
 
 /* ---------- Affichage des statistiques ---------- */
@@ -2288,21 +2297,38 @@ function temNavLinks(){ return `<a href="/" class="back">← Tous les modules</a
 function temBars(a,k,tri){ const Q=temQ(k); let l=Q.o.map(([c,lab])=>({lab,v:a.q[k][c]||0})); if(tri) l.sort((x,y)=>y.v-x.v);
   return `<div class="tbars" role="list" aria-label="${esc(Q.q)}">${l.map(x=>{ const p=temPct(x.v,a.n); return `<div class="tbar" role="listitem"><span class="tlab">${esc(x.lab)}</span><span class="ttrack"><span style="width:${p}%"></span></span><span class="num tval">${p} %</span></div>`; }).join('')}</div>`; }
 function temNote(a,k,R){ const N=a.notes[k], Q=temQ(k); if(!N||!N.n) return '';
-  return `<div class="tnote"><span class="tlab">${esc(Q.c||Q.q)}${R&&R!==a?` <span class="small muted">· monde : ${fmt(R.notes[k].moy,1)}</span>`:''}</span><span class="tstack" role="img" aria-label="Répartition des notes de 1 à 5">${N.d.map((c,i)=>c?`<span style="width:${(c/N.n*100).toFixed(1)}%;background:${TEM_NCOL[i]}" title="Note ${i+1} sur 5 : ${temPct(c,N.n)} %"></span>`:'').join('')}</span><strong class="num tval">${fmt(N.moy,1)}<span class="small muted"> / 5</span></strong></div>`; }
+  return `<div class="tnote"><span class="tlab">${esc(Q.c||Q.q)}${R&&R!==a?`<span class="tref">monde : ${fmt(R.notes[k].moy,1)} / 5</span>`:''}</span><span class="tstack" role="img" aria-label="Répartition des notes de 1 à 5">${N.d.map((c,i)=>c?`<span style="width:${(c/N.n*100).toFixed(1)}%;background:${TEM_NCOL[i]}" title="Note ${i+1} sur 5 : ${temPct(c,N.n)} %"></span>`:'').join('')}</span><strong class="num tval">${fmt(N.moy,1)}<span class="small muted"> / 5</span></strong></div>`; }
 function temKpis(a,n,plus=''){ const k=(v,l)=>`<div class="tkpi"><b class="num">${v}</b><span class="small muted">${l}</span></div>`, s5='<span class="small muted"> / 5</span>';
   return `<div class="tkpis">${k(fmt(n,0),'réponse'+(n>1?'s':''))}${plus}${a?k(fmt(a.notes.global.moy,1)+s5,'satisfaction globale')+k(fmt(temPart(a,'finmois',['conf','peu']),0)+' %','épargnent chaque mois')+k(fmt(a.notes.adapt.moy,1)+s5,'indemnité adaptée au coût de la vie')+k(fmt(temPart(a,'reco',['oui','plutot']),0)+' %','recommandent la destination'):''}</div>`; }
 // Estimations du module Épargne pour une zone ou un pays (moyenne de ses zones), en euros
 function temEst(pays,zone){ if(!EP||!H) return null; const l=Object.values(epEstimates()).filter(x=>zone?x.z===zone:x.pays===pays); if(!l.length) return null;
   const e={}; EP_CATS.forEach(([c])=>e[c]=epMoy(l.map(x=>x.e[c]))); return {e, ind:epMoy(l.map(x=>x.ind).filter(x=>x!=null)), n:l.length}; }
+// Évolution d'une donnée année par année (année = chaque année civile couverte par le VI)
+function temEvol(a){
+  const ys=Object.keys(a.parAn||{}).sort(), k=TEM_MES[st.temEv]?st.temEv:'global', M=TEM_MES[k], pts=ys.map(y=>({y, v:a.parAn[y][k], n:a.parAn[y].n})).filter(p=>p.v!=null);
+  const sel=`<div class="toolbar"><div class="field"><label for="temEv">Donnée suivie</label><select id="temEv">${Object.entries(TEM_MES).map(([c,[l]])=>`<option value="${c}" ${c===k?'selected':''}>${l}</option>`).join('')}</select></div></div>`;
+  if(pts.length<2) return `<div class="panel"><h2>Évolution dans le temps</h2>${ys.length>1?sel:''}<p class="muted" style="margin:0">Il faut au moins deux années comptant ${TEM_SEUIL} réponses pour tracer une évolution${pts.length?` (une seule pour l’instant : ${pts[0].y})`:''}.</p></div>`;
+  const w=isMob()?360:720, h=isMob()?230:220, L=34, R=34, T=30, B=40, vs=pts.map(p=>p.v), mn=Math.min(...vs), mx=Math.max(...vs), pad=(mx-mn)*0.25||Math.abs(mx)*0.1||1, lo=mn-pad, hi=mx+pad;
+  const x=i=>L+i*(w-L-R)/(pts.length-1), y=v=>T+(h-T-B)*(hi-v)/(hi-lo), d1=pts[0], d2=pts[pts.length-1], diff=d2.v-d1.v, court=v=>M[2](v).replace(' / 5','');
+  return `<div class="panel"><h2>Évolution dans le temps</h2>${sel}
+    <svg class="spark" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(M[0])} par année : ${pts.map(p=>p.y+' '+M[2](p.v)).join(', ')}">
+      <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p,i)=>x(i).toFixed(1)+','+y(p.v).toFixed(1)).join(' ')}"/>
+      ${pts.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4.5" fill="var(--accent)"><title>${p.y} : ${M[2](p.v)} (${p.n} réponses)</title></circle>
+        <text x="${x(i).toFixed(1)}" y="${(y(p.v)-10).toFixed(1)}" text-anchor="middle" style="font-weight:700;fill:var(--fg)">${court(p.v)}</text>
+        <text x="${x(i).toFixed(1)}" y="${h-20}" text-anchor="middle">${p.y}</text><text x="${x(i).toFixed(1)}" y="${h-6}" text-anchor="middle" opacity=".75">${p.n} rép.</text>`).join('')}</svg>
+    <p style="margin:0">${esc(M[0])} : <strong class="num">${M[2](d1.v)}</strong> en ${d1.y}, <strong class="num">${M[2](d2.v)}</strong> en ${d2.y}${Math.abs(diff)<1e-9?' (stable)':` (${diff>0?'en hausse':'en baisse'})`}.</p>
+    <p class="small muted" style="margin:0">Une réponse compte pour chaque année couverte par le VI. Seules les années comptant au moins ${TEM_SEUIL} réponses sont tracées.</p></div>`;
+}
 function temPanels(a,o={}){
   const R=o.ref, est=o.est, P=(t,h)=>`<div class="panel"><h2>${t}</h2>${h}</div>`, sub=t=>`<h3 class="tsub">${t}</h3>`;
   const leg='<p class="small muted" style="margin:0">Barre colorée : part des notes, de 1 (rouge) à 5 (vert). Chiffre : note moyenne.</p>';
   const bud=TEM_POSTES.map(([c,l])=>{ const m=a.m[c]; if(!m) return ''; const e=est?est.e[c]:null;
-    return `<div class="tbud"><span>${l}</span><strong class="num">${ep0(m.med)} €</strong><span class="small muted">la moitié des réponses entre ${ep0(m.q1)} et ${ep0(m.q3)} €${e!=null?` · estimation du module Épargne : ${ep0(e)} €`:''}</span></div>`; }).join('');
+    return `<div class="tbud"><span>${l}</span><strong class="num">${ep0(m.med)} €</strong><span class="small muted">la moitié des réponses entre ${ep0(m.q1)} et ${ep0(m.q3)} €${e!=null?` · estimation à partir de sources de données publiques : ${ep0(e)} €`:''}</span></div>`; }).join('');
   const budPlus=[a.tot?`Dépenses totales médianes : <strong class="num">${ep0(a.tot.med)} €</strong> par mois.`:'',
     est&&est.ind&&a.m.log?`Le loyer médian représente <strong class="num">${fmt(a.m.log.med/est.ind*100,0)} %</strong> de l’indemnité ${st.mode.toUpperCase()} actuelle (${ep0(est.ind)} €${est.n>1?', moyenne des zones du pays':''}).`:''].filter(Boolean);
   const pl=Object.entries(a.parLogt);
-  return `<div class="grid2">${P('Satisfaction',`<div class="tnotes">${['global','mission','encadr','admin','vie','social','secu'].map(k=>temNote(a,k,R)).join('')}</div>${leg}`)}
+  return `${temEvol(a)}
+  <div class="grid2">${P('Satisfaction',`<div class="tnotes">${['global','mission','encadr','admin','vie','social','secu'].map(k=>temNote(a,k,R)).join('')}</div>${leg}`)}
     ${P('Fins de mois',temBars(a,'finmois')+`<div class="tnotes">${temNote(a,'adapt',R)}</div>`+sub(esc(temQ('prix').q))+temBars(a,'prix'))}</div>
   <div class="grid2">${P('Budget mensuel médian',(bud?`<div class="tbuds">${bud}</div>`:'<p class="muted" style="margin:0">Pas encore assez de montants renseignés.</p>')+budPlus.map(t=>`<p style="margin:0">${t}</p>`).join('')+'<p class="small muted" style="margin:0">Montants en euros par mois (convertis au taux de change du mois de la réponse). Médiane : la moitié des volontaires paie moins, l’autre moitié paie plus.</p>')}
     ${P('Logement',temBars(a,'logt')+sub(esc(temQ('rech').q))+temBars(a,'rech')+`<div class="tnotes">${temNote(a,'logdif',R)}</div>`)}</div>
@@ -2313,7 +2339,7 @@ function temPanels(a,o={}){
 }
 function temTextes(l,titre){ if(!l.length) return ''; const n=st.temTx||4;
   return `<div class="panel"><h2>${titre}</h2>${l.slice(0,n).map(x=>`<blockquote class="tquote"><span style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.texte)}</span>
-    <footer class="small muted">${x.type.toUpperCase()} · ${esc(zoneLabel(x.zone))} · ${x.de}${x.a?(x.a!==x.de?'–'+x.a:''):' · en cours'} · satisfaction ${x.note} / 5</footer></blockquote>`).join('')}
+    <footer class="small muted">${x.type.toUpperCase()} · ${esc(zoneLabel(x.zone))} · ${x.de}${x.a!==x.de?'–'+x.a:''}${x.cours?' · en cours':''} · satisfaction ${x.note} / 5</footer></blockquote>`).join('')}
     ${l.length>n?`<div><button type="button" class="btn ghost" id="temTxPlus">Voir plus de témoignages (${l.length-n})</button></div>`:''}
     <p class="small muted" style="margin:0">Chaque témoignage reflète l’opinion de son auteur. Il est relu avant d’être affiché ; pour demander un retrait, utilisez le <a href="/mentions-legales">formulaire de contact</a>.</p></div>`; }
 const temDemoNote=()=>TEM_DEMO?'<div class="note small"><strong>Maquette :</strong> les réponses affichées ici sont des exemples inventés pour montrer la présentation. Le vrai site n’affiche que les réponses réellement envoyées, et démarre donc vide.</div>':'';
@@ -2374,17 +2400,30 @@ async function temMap(){
   const stops=[0,.25,.5,.75,1].map(t=>color(l0+(l1-l0)*t));
   $('#temLegend').innerHTML=xs.length?`<span class="small muted">${M[2](l0)}</span><span class="ramp" style="background:linear-gradient(90deg,${stops.join(',')})"></span><span class="small muted">${M[2](l1)}</span><span class="small muted">· pays en gris : moins de ${TEM_SEUIL} réponses</span>`:`<span class="small muted">Aucun pays n’a encore ${TEM_SEUIL} réponses.</span>`;
 }
-function temMount(view){ if(view==='temoignages'){ temClassement(); temMap(); } }
+function temMount(view){ if(view==='temoignages'){ temClassement(); temMap(); } if(view==='temoignages-repondre') temQFiltre(); }
 
 /* ---------- Page Par pays (puis par zone) ---------- */
-const temPaysListe=()=>[...new Set(Object.values(H.zones).map(z=>z.p))].sort((a,b)=>a.localeCompare(b,'fr'));
-const temZonesDe=p=>Object.keys(H.zones).filter(z=>H.zones[z].p===p).sort((a,b)=>zoneLabel(a).localeCompare(zoneLabel(b),'fr'));
+// Zones en vigueur (plus celles qui ont déjà des réponses, pour les pages de résultats)
+function temZonesOk(){ if(st.temZA&&st.temZA.H===H) return st.temZA.z; const z=temZonesActives(H.zones); st.temZA={H,z}; return z; }
+const temPaysListe=plus=>[...new Set([...Object.values(temZonesOk()).map(z=>z.p), ...(plus||[])])].sort((a,b)=>a.localeCompare(b,'fr'));
+const temZonesDe=(p,plus)=>[...new Set([...Object.keys(temZonesOk()).filter(z=>H.zones[z].p===p), ...(plus||[])])].sort((a,b)=>zoneLabel(a).localeCompare(zoneLabel(b),'fr'));
+// Quartiers les plus cités d'un pays : choix de la zone d'indemnité, puis classement des quartiers de cette zone
+function temQuartiers(T,zones,zone){
+  const nb=z=>(T.quartiers[z]||[]).reduce((s,q)=>s+q[1],0), zq=zones.filter(z=>(T.quartiers[z]||[]).length);
+  if(!zq.length) return `<div class="panel"><h2>Quartiers les plus cités</h2><p class="muted" style="margin:0">Aucun quartier n’a encore été indiqué par au moins ${TEM_QUARTIER_MIN} personnes dans ce pays.</p></div>`;
+  const z=zone&&zq.includes(zone)?zone:(zq.includes(st.temQZ)?st.temQZ:[...zq].sort((a,b)=>nb(b)-nb(a))[0]), l=T.quartiers[z], vus=st.temQTout===z?l:l.slice(0,10);
+  return `<div class="panel"><h2>Quartiers les plus cités</h2>
+    ${zq.length>1?`<div class="toolbar"><div class="field"><label for="temQZ">Zone d’indemnité</label><select id="temQZ">${zq.map(c=>`<option value="${esc(c)}" ${c===z?'selected':''}>${esc(zoneLabel(c))} (${T.quartiers[c].length} quartier${T.quartiers[c].length>1?'s':''})</option>`).join('')}</select></div></div>`:`<p class="small muted" style="margin:0">${esc(zoneLabel(z))}</p>`}
+    <div class="tbars">${vus.map(([q,n],k)=>`<div class="tbar"><span class="tlab">${k+1}. ${esc(q)}</span><span class="ttrack"><span style="width:${temPct(n,l[0][1])}%"></span></span><span class="num tval">${n}</span></div>`).join('')}</div>
+    ${l.length>10?`<div><button type="button" class="linkbtn" id="temQTout" data-z="${esc(z)}">${st.temQTout===z?'Voir moins':`Voir les ${l.length-10} autres quartiers`}</button></div>`:''}
+    <p class="small muted" style="margin:0">Nombre de réponses par quartier de résidence ; un quartier apparaît quand au moins ${TEM_QUARTIER_MIN} personnes l’ont indiqué.</p></div>`;
+}
 V['temoignages-pays']=()=>{
   temStore.charger(); const T=st.tem; if(!T||T.indisponible) return temAttente('Témoignages par pays');
-  const liste=temPaysListe(), pays=liste.includes(st.temP)?st.temP:(H.zones[st.zone]?.p||liste[0]), zones=temZonesDe(pays), zone=zones.includes(st.temZ)?st.temZ:'';
+  const liste=temPaysListe(Object.keys(T.pays)), pays=liste.includes(st.temP)?st.temP:(H.zones[st.zone]?.p||liste[0]), zones=temZonesDe(pays,Object.keys(T.pays[pays]?.zones||{})), zone=zones.includes(st.temZ)?st.temZ:'';
   st.temP=pays; st.temZ=zone;
   const P=T.pays[pays]||{n:0,a:null,zones:{}}, G=zone?(P.zones[zone]||{n:0,a:null}):P, nom=zone?zoneLabel(zone):titleCase(pays);
-  const qz=zone?(T.quartiers[zone]||[]):[], tx=T.textes.filter(x=>zone?x.zone===zone:x.pays===pays), zl=zones.filter(z=>P.zones[z]);
+  const tx=T.textes.filter(x=>zone?x.zone===zone:x.pays===pays), zl=zones.filter(z=>P.zones[z]);
   return `<section class="view"><h1>Témoignages par pays</h1>
   <p class="muted" style="margin:0;max-width:75ch">Choisissez un pays pour voir les réponses de toutes ses zones d’indemnité, puis une zone pour le détail d’une ville ou d’une région.</p>
   ${temDemoNote()}
@@ -2398,18 +2437,21 @@ V['temoignages-pays']=()=>{
     ${zl.sort((x,y)=>P.zones[y].n-P.zones[x].n).map(z=>{ const g=P.zones[z], c=k=>{ const v=g.a?TEM_MES[k][1](g.a):null; return v==null?'—':TEM_MES[k][2](v); };
       return `<tr><td><button type="button" class="linkbtn" data-temzone="${esc(z)}">${esc(zoneLabel(z))}</button></td><td class="r num">${g.n}</td><td class="r num">${c('global')}</td><td class="r num">${c('ep')}</td><td class="r num hide-sm">${c('loyer')}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="small muted" style="margin:0">« — » : moins de ${TEM_SEUIL} réponses dans la zone.</p></div>`:''}
-  ${qz.length?`<div class="panel"><h2>Quartiers les plus cités</h2><div class="tbars">${qz.slice(0,12).map(([l,n])=>`<div class="tbar"><span class="tlab">${esc(l)}</span><span class="ttrack"><span style="width:${temPct(n,qz[0][1])}%"></span></span><span class="num tval">${n}</span></div>`).join('')}</div>
-    <p class="small muted" style="margin:0">Nombre de réponses par quartier ; un quartier apparaît quand au moins ${TEM_QUARTIER_MIN} personnes l’ont indiqué.</p></div>`:''}
+  ${temQuartiers(T,zones,zone)}
   ${temTextes(tx,'Témoignages · '+esc(nom))}
   ${G.a?temAppel('Vous avez fait votre VI ici ? Ajoutez votre réponse.'):''}
   ${temRegles()}</section>`;
 };
 
 /* ---------- Questionnaire ---------- */
+const TEM_QUARTIERS_VUS=7;   // quartiers proposés d'emblée ; les suivants derrière « Voir plus »
+// Filtre la liste des quartiers pendant la saisie (sans redessiner la page, pour garder le curseur dans le champ)
+function temQFiltre(){ const i=$('#tfQuartier'), l=$('#temQList'); if(!i||!l) return; const k=temCleQuartier(i.value);
+  l.querySelectorAll('[data-temq]').forEach(b=>{ const c=temCleQuartier(b.dataset.temq); b.classList.toggle('miss',!!k&&!c.includes(k)); b.classList.toggle('hit',!!k&&c.includes(k)); b.setAttribute('aria-pressed',String(c===k)); }); }
 const temFait=()=>{ try{ const d=localStorage.getItem('temFait'); return d&&new Date(d)>new Date()?new Date(d):null; }catch(e){ return null; } };
 const temNum=s=>{ const t=String(s??'').replace(/[\s\u00a0\u202f]/g,'').replace(',','.'); return t===''?undefined:(/^\d+(\.\d+)?$/.test(t)?parseFloat(t):NaN); };
-function temFInit(){ if(st.temF) return st.temF; const z=H.zones[st.zone]?st.zone:Object.keys(H.zones)[0], y=CURRENT_MONTH.slice(0,4);
-  return st.temF={acces:'', ouvert:false, step:0, d:{type:st.mode==='via'?'via':'vie', pays:H.zones[z].p, zone:z, dM:'', dA:y, fM:'', fA:y, cours:true, quartier:'', dev:'loc', m:{}, r:{}, texte:'', accord:false}}; }
+function temFInit(){ if(st.temF) return st.temF; const ok=temZonesOk(), z=ok[st.zone]?st.zone:Object.keys(ok)[0], y=CURRENT_MONTH.slice(0,4);
+  return st.temF={acces:'', ouvert:false, step:0, d:{type:st.mode==='via'?'via':'vie', pays:H.zones[z].p, zone:z, dM:'', dA:y, fM:'', fA:y, quartier:'', dev:'loc', m:{}, r:{}, texte:'', accord:false}}; }
 function temQHTML(Q,d){ const v=d.r[Q.k], multi=Q.t==='multi';
   if(Q.t==='note'){ const L=Q.e||['Très insatisfait(e)','Très satisfait(e)'];
     return `<fieldset class="tq"><legend>${esc(Q.q)}</legend><div class="tscale"><span class="small muted">${L[0]}</span><div class="tchips">${[1,2,3,4,5].map(i=>`<label><input type="radio" name="tq_${Q.k}" value="${i}" ${v===i?'checked':''}>${i}</label>`).join('')}</div><span class="small muted">${L[1]}</span></div></fieldset>`; }
@@ -2418,15 +2460,15 @@ function temCollect(){ const f=$('#temForm'), d=st.temF&&st.temF.d; if(!f||!d) r
   TEM_Q.forEach(Q=>{ const els=[...f.querySelectorAll(`[name="tq_${Q.k}"]`)]; if(!els.length) return; const c=els.filter(e=>e.checked).map(e=>e.value); d.r[Q.k]=Q.t==='multi'?c:Q.t==='note'?(c[0]?+c[0]:undefined):c[0]; });
   const set=(k,id)=>{ const e=f.querySelector('#'+id); if(e) d[k]=e.value; };
   set('pays','tfPays'); set('zone','tfZone'); set('dM','tfDM'); set('dA','tfDA'); set('fM','tfFM'); set('fA','tfFA'); set('quartier','tfQuartier'); set('texte','tfTexte');
-  const t=f.querySelector('[name=tfType]:checked'); if(t) d.type=t.value; const c=f.querySelector('#tfCours'); if(c) d.cours=c.checked;
+  const t=f.querySelector('[name=tfType]:checked'); if(t) d.type=t.value;
   const dv=f.querySelector('[name=tfDev]:checked'); if(dv) d.dev=dv.value; const ac=f.querySelector('#tfAccord'); if(ac) d.accord=ac.checked;
   TEM_POSTES.forEach(([p])=>{ const e=f.querySelector('#tfM_'+p); if(e) d.m[p]=e.value; }); }
 function temBody(d){ const dv=H.zones[d.zone]?.d||'EUR', m={}; TEM_POSTES.forEach(([p])=>{ const x=temNum(d.m[p]); if(x!==undefined) m[p]=x; });
-  return {type:d.type, zone:d.zone, debut:d.dM?`${d.dA}-${d.dM}`:'', fin:d.cours?null:(d.fM?`${d.fA}-${d.fM}`:'x'), quartier:d.quartier.trim(), dev:d.dev==='eur'||dv==='EUR'?'EUR':dv, m, r:d.r, texte:d.texte.trim()}; }
+  return {type:d.type, zone:d.zone, debut:d.dM?`${d.dA}-${d.dM}`:'', fin:d.fM?`${d.fA}-${d.fM}`:'', quartier:d.quartier.trim(), dev:d.dev==='eur'||dv==='EUR'?'EUR':dv, m, r:d.r, texte:d.texte.trim()}; }
 // Contrôle de l'étape affichée : message d'erreur, ou '' si tout est rempli
 function temEtapeErr(F){ const d=F.d, s=TEM_ETAPES[F.step][0], b=temBody(d);
-  if(s==='vi'){ if(!d.dM) return 'Indiquez le mois de début de votre VI.'; if(!d.cours&&!d.fM) return 'Indiquez le mois de fin de votre VI, ou cochez « VI en cours ».';
-    const full={...b, dev:'EUR', m:{log:0}, texte:'', r:Object.fromEntries(TEM_Q.map(Q=>[Q.k,Q.t==='note'?3:Q.t==='un'?Q.o[0][0]:[Q.o[0][0]]]))}, v=temValider(full,{zones:H.zones, mois:CURRENT_MONTH, fx:()=>1}); return v.error||''; }
+  if(s==='vi'){ if(!d.dM) return 'Indiquez le mois de début de votre VI.'; if(!d.fM) return 'Indiquez le mois de fin de votre VI (la fin prévue s’il est en cours).';
+    const full={...b, dev:'EUR', m:{log:0}, texte:'', r:Object.fromEntries(TEM_Q.map(Q=>[Q.k,Q.t==='note'?3:Q.t==='un'?Q.o[0][0]:[Q.o[0][0]]]))}, v=temValider(full,{zones:temZonesOk(), mois:CURRENT_MONTH, fx:()=>1}); return v.error||''; }
   for(const Q of TEM_Q.filter(Q=>Q.s===s)){ const v=d.r[Q.k]; if(v==null||(Array.isArray(v)&&!v.length)) return `Répondez à la question « ${Q.q} ».`;
     if(Q.t==='multi'){ const seul=Q.o[Q.o.length-1]; if(v.includes(seul[0])&&v.length>1) return `« ${Q.q} » : « ${seul[1]} » ne se combine pas avec une autre réponse.`; } }
   if(s==='budget'){ for(const [p,l] of TEM_POSTES){ const x=temNum(d.m[p]); if(Number.isNaN(x)) return `Montant « ${l} » : indiquez un nombre, sans lettres.`; } if(temNum(d.m.log)===undefined) return 'Indiquez votre loyer mensuel (0 si vous ne payez rien).'; }
@@ -2448,20 +2490,21 @@ V['temoignages-repondre']=()=>{
       <div class="field"><label>Vérification anti-robot</label>${captcha('acap')}</div>
       <div><button class="btn" type="submit">Commencer</button></div></form></section>`;
   const s=TEM_ETAPES[F.step][0], last=F.step===TEM_ETAPES.length-1, dv=H.zones[d.zone]?.d||'EUR', loc=dv!=='EUR', fx=loc?epFx(dv):null;
-  const ans=Array.from({length:+CURRENT_MONTH.slice(0,4)-2009},(_,i)=>String(+CURRENT_MONTH.slice(0,4)-i));
-  const moisSel=(idM,idA,m,a,dis)=>`<div style="display:flex;gap:8px"><select id="${idM}" aria-label="Mois" ${dis?'disabled':''}><option value="">Mois…</option>${MONTHS_FR.map((n,i)=>{ const v=String(i+1).padStart(2,'0'); return `<option value="${v}" ${v===m?'selected':''}>${n}</option>`; }).join('')}</select><select id="${idA}" aria-label="Année" ${dis?'disabled':''}>${ans.map(y=>`<option ${y===a?'selected':''}>${y}</option>`).join('')}</select></div>`;
-  const zs=temZonesDe(d.pays), qs=(st.tem&&st.tem.quartiers&&st.tem.quartiers[d.zone])||[], qv=F.qPlus?qs:qs.slice(0,8), qk=temCleQuartier(d.quartier);
+  const an0=+CURRENT_MONTH.slice(0,4), annees=plus=>Array.from({length:an0+plus-2009},(_,i)=>String(an0+plus-i));
+  const moisSel=(idM,idA,m,a,ans)=>`<div style="display:flex;gap:8px"><select id="${idM}" aria-label="Mois"><option value="">Mois…</option>${MONTHS_FR.map((n,i)=>{ const v=String(i+1).padStart(2,'0'); return `<option value="${v}" ${v===m?'selected':''}>${n}</option>`; }).join('')}</select><select id="${idA}" aria-label="Année">${ans.map(y=>`<option ${y===a?'selected':''}>${y}</option>`).join('')}</select></div>`;
+  const zs=temZonesDe(d.pays), qs=(st.tem&&st.tem.quartiers&&st.tem.quartiers[d.zone])||[], qv=[...qs.slice(0,TEM_QUARTIERS_VUS), ...qs.slice(TEM_QUARTIERS_VUS).sort((a,b)=>a[0].localeCompare(b[0],'fr'))], qk=temCleQuartier(d.quartier);
   let h='';
   if(s==='vi') h=`<div class="pgrid">
       <div class="field"><label>Type de volontariat</label><div class="tchips">${[['vie','VIE (en entreprise)'],['via','VIA (en administration)']].map(([c,l])=>`<label><input type="radio" name="tfType" value="${c}" ${d.type===c?'checked':''}>${l}</label>`).join('')}</div></div>
       <div class="field"><label for="tfPays">Pays</label><select id="tfPays">${temPaysListe().map(p=>`<option value="${esc(p)}" ${p===d.pays?'selected':''}>${esc(titleCase(p))}</option>`).join('')}</select></div>
       ${zs.length>1?`<div class="field pfull"><label for="tfZone">Zone d’indemnité <span class="small muted" style="text-transform:none;letter-spacing:0">· celle de votre lieu de mission</span></label><select id="tfZone">${zs.map(z=>`<option value="${esc(z)}" ${z===d.zone?'selected':''}>${esc(zoneLabel(z))}</option>`).join('')}</select></div>`:''}
-      <div class="field"><label>Début du VI</label>${moisSel('tfDM','tfDA',d.dM,d.dA)}</div>
-      <div class="field"><label>Fin du VI</label>${moisSel('tfFM','tfFA',d.fM,d.fA,d.cours)}<label class="tcheck"><input type="checkbox" id="tfCours" ${d.cours?'checked':''}> VI en cours</label></div>
+      <div class="field"><label>Début du VI</label>${moisSel('tfDM','tfDA',d.dM,d.dA,annees(0))}</div>
+      <div class="field"><label>Fin du VI <span class="small muted" style="text-transform:none;letter-spacing:0">· fin prévue si votre VI est en cours</span></label>${moisSel('tfFM','tfFA',d.fM,d.fA,annees(2))}</div>
       <div class="field pfull"><label for="tfQuartier">Quartier ou commune de résidence <span class="small muted" style="text-transform:none;letter-spacing:0">· facultatif</span></label>
-        ${qs.length?`<div class="tchips">${qv.map(([l,n])=>`<button type="button" data-temq="${esc(l)}" aria-pressed="${temCleQuartier(l)===qk}">${esc(l)} <span class="small">(${n})</span></button>`).join('')}${qs.length>8&&!F.qPlus?`<button type="button" id="temQPlus" class="tmore">Voir plus (${qs.length-8})</button>`:''}</div>`:''}
-        <input type="text" id="tfQuartier" maxlength="40" autocomplete="off" value="${esc(d.quartier)}" placeholder="${qs.length?'Autre quartier : tapez son nom':'Nom du quartier ou de la commune'}">
-        <span class="small muted">Les quartiers les plus choisis sont proposés ci-dessus ; un quartier tapé par au moins ${TEM_QUARTIER_MIN} personnes s’ajoute à la liste. N’indiquez ni adresse ni nom de résidence.</span></div></div>`;
+        ${qs.length?`<div class="tchips tqlist${F.qPlus?' open':''}" id="temQList">${qv.map(([l,n],k)=>`<button type="button" class="${k>=TEM_QUARTIERS_VUS?'tqx':''}" data-temq="${esc(l)}" aria-pressed="${temCleQuartier(l)===qk}">${esc(l)} <span class="small">(${n})</span></button>`).join('')}</div>
+          ${qs.length>TEM_QUARTIERS_VUS?`<div><button type="button" class="linkbtn" id="temQPlus" aria-expanded="${!!F.qPlus}">${F.qPlus?'Voir moins':`Voir plus (${qs.length-TEM_QUARTIERS_VUS})`}</button></div>`:''}`:''}
+        <input type="text" id="tfQuartier" maxlength="40" autocomplete="off" value="${esc(d.quartier)}" placeholder="${qs.length?'Tapez pour chercher un quartier, ou pour en ajouter un':'Nom du quartier ou de la commune'}">
+        <span class="small muted">${qs.length?`Les ${Math.min(qs.length,TEM_QUARTIERS_VUS)} quartiers les plus choisis sont proposés${qs.length>TEM_QUARTIERS_VUS?' ; les autres sont rangés par ordre alphabétique et se filtrent en tapant':''}. `:''}Un quartier tapé par au moins ${TEM_QUARTIER_MIN} personnes s’ajoute à la liste. N’indiquez ni adresse ni nom de résidence.</span></div></div>`;
   else if(s==='envoi') h=`<div class="field"><label for="tfTexte">Votre témoignage <span class="small muted" style="text-transform:none;letter-spacing:0">· facultatif</span></label>
       <textarea id="tfTexte" rows="6" maxlength="${TEM_TEXTE_MAX}" placeholder="Un conseil, une difficulté concrète, ce que vous auriez aimé savoir avant de partir…">${esc(d.texte)}</textarea>
       <span class="small muted" id="tfCount">${d.texte.length} / ${TEM_TEXTE_MAX} caractères</span></div>
@@ -2495,7 +2538,7 @@ document.addEventListener('click',e=>{ const t=e.target;
     if(TEM_MES[k]&&k!==st.temMes){ st.temMes=k; const s=$('#temMes'); if(s) s.value=k; const ti=$('#temMapTitle'); if(ti) ti.textContent=TEM_MES[k][0]+' par pays'; temMap(); } return; }
   if(t.closest('#temTxPlus')){ st.temTx=(st.temTx||4)+6; render(); return; }
   const q=t.closest('[data-temq]'); if(q){ temCollect(); const d=st.temF.d; d.quartier=temCleQuartier(d.quartier)===temCleQuartier(q.dataset.temq)?'':q.dataset.temq; render(); return; }
-  if(t.closest('#temQPlus')){ temCollect(); st.temF.qPlus=true; render(); return; }
+  if(t.closest('#temQPlus')){ temCollect(); st.temF.qPlus=!st.temF.qPlus; render(); return; }
   if(t.closest('#temPrev')){ temCollect(); temAller(st.temF.step-1); return; }
   if(t.closest('#temNext')){ temCollect(); const er=temEtapeErr(st.temF); if(er){ toast(er); return; } temAller(st.temF.step+1); return; }
   if(t.closest('#temSend')){ temCollect(); const F=st.temF, er=temEtapeErr(F); if(er){ toast(er); return; }
@@ -2507,52 +2550,79 @@ document.addEventListener('click',e=>{ const t=e.target;
       if(r&&r.acces){ F.ouvert=false; F.jeton=''; toast(r.error||'Vérification expirée : répondez à nouveau à la question d’entrée.'); render(); return; }
       btn.disabled=false; toast((r&&r.error)||'Envoi impossible.'); })
       .catch(()=>{ btn.disabled=false; toast('Envoi impossible : pas de réponse du serveur. Réessayez dans un instant.'); }); return; }
-  const ad=t.closest('[data-temadm]'); if(ad){ const a=ad.dataset.temadm, id=+ad.dataset.id;
+  const ad=t.closest('[data-temadm]'); if(ad){ const a=ad.dataset.temadm, p=a==='quartier'?{action:a, zone:ad.dataset.zone, nom:ad.dataset.nom}:{action:a, id:+ad.dataset.id};
     if(a==='supprimer'&&!confirm('Supprimer définitivement cette réponse (statistiques et témoignage) ?')) return;
-    temStore.adminAction(id,a).then(r=>{ toast(r&&r.ok?{publier:'Témoignage publié.',refuser:'Témoignage refusé : il n’est pas affiché.',quartier:'Quartier retiré de cette réponse.',supprimer:'Réponse supprimée.'}[a]:((r&&r.error)||'Action impossible.')); temStore.adminCharger(true); temStore.charger(true); render(); })
+    if(a==='quartier'&&!confirm(`Retirer le quartier « ${p.nom} » de toutes les réponses de cette zone ? Les réponses restent comptées dans les statistiques.`)) return;
+    temStore.adminAction(p).then(r=>{ toast(r&&r.ok?{publier:'Témoignage publié.',refuser:'Témoignage retiré de l’affichage.',quartier:'Quartier retiré : il n’est plus proposé.',supprimer:'Réponse supprimée.'}[a]:((r&&r.error)||'Action impossible.')); temStore.adminCharger(true); temStore.charger(true); render(); })
       .catch(()=>toast('Action impossible : pas de réponse du serveur.')); return; }
+  const tt=t.closest('[data-temtab]'); if(tt){ st.temTab=tt.dataset.temtab; st.temOpen=null; render(); return; }
+  const to=t.closest('[data-temopen]'); if(to){ const id=+to.dataset.temopen; st.temOpen=st.temOpen===id?null:id; render(); return; }
+  const qt=t.closest('#temQTout'); if(qt){ st.temQTout=st.temQTout===qt.dataset.z?null:qt.dataset.z; render(); return; }
+  if(t.closest('#temAdmPlus')){ st.temAn=(st.temAn||25)+50; render(); return; }
   if(t.closest('#temAdmReload')){ temStore.adminCharger(true); render(); return; }
 });
 document.addEventListener('change',e=>{ const t=e.target;
   if(t.id==='temPays'){ st.temP=t.value; st.temZ=''; st.temTx=0; render(); return; }
   if(t.id==='temZone'){ st.temZ=t.value; st.temTx=0; render(); return; }
   if(t.id==='temMes'){ st.temMes=t.value; st.temSort={k:t.value, asc:false}; const ti=$('#temMapTitle'); if(ti) ti.textContent=TEM_MES[t.value][0]+' par pays'; temClassement(); temMap(); return; }
+  if(t.id==='temQZ'){ st.temQZ=t.value; st.temZ=''; const y=window.scrollY; render(); window.scrollTo(0,y); return; }
+  if(t.id==='temEv'){ st.temEv=t.value; const y=window.scrollY; render(); window.scrollTo(0,y); return; }
   if(t.id==='temAf'){ st.temAf=t.value; render(); return; }
+  if(t.id==='temAp'){ st.temAp=t.value; st.temAn=25; st.temOpen=null; render(); return; }
   if(t.id==='tfPays'){ temCollect(); const d=st.temF.d; d.zone=temZonesDe(d.pays)[0]; d.quartier=''; d.dev='loc'; st.temF.qPlus=false; render(); return; }
   if(t.id==='tfZone'){ temCollect(); st.temF.d.quartier=''; st.temF.d.dev='loc'; st.temF.qPlus=false; render(); return; }
-  if(t.id==='tfCours'||t.name==='tfDev'){ temCollect(); render(); return; }
+  if(t.name==='tfDev'){ temCollect(); render(); return; }
   // « Rien de tout cela » ne se combine avec aucune autre réponse
   if(t.type==='checkbox'&&t.name&&t.name.startsWith('tq_')&&t.checked){ const Q=temQ(t.name.slice(3)), seul=Q&&Q.o[Q.o.length-1][0];
     document.querySelectorAll(`#temForm [name="${t.name}"]`).forEach(x=>{ if(x!==t&&(t.value===seul||x.value===seul)) x.checked=false; }); }
 });
-document.addEventListener('input',e=>{ if(e.target.id==='tfTexte'){ const c=$('#tfCount'); if(c) c.textContent=`${e.target.value.length} / ${TEM_TEXTE_MAX} caractères`; } });
+document.addEventListener('input',e=>{ if(e.target.id==='tfQuartier') temQFiltre(); if(e.target.id==='tfTexte'){ const c=$('#tfCount'); if(c) c.textContent=`${e.target.value.length} / ${TEM_TEXTE_MAX} caractères`; } });
 
-/* ---------- Espace admin : réponses reçues et témoignages à relire ---------- */
+/* ---------- Espace admin : témoignages à relire, réponses reçues, quartiers ---------- */
 V['admin-temoignages']=()=>{
   if(!st.admin) return adminLogin();
-  temStore.adminCharger(); const d=st.temAdm, all=Array.isArray(d)?d:[], f=st.temAf||'', list=all.filter(x=>!f||x.statut===f), nAtt=all.filter(x=>x.statut==='attente').length;
-  const quand=iso=>{ const m=MTLF.format(new Date(iso)); return `${dfr(m.slice(0,10))} ${m.slice(11,16)} (Montréal)`; };
+  temStore.adminCharger(); const d=st.temAdm, all=Array.isArray(d)?d:[], tab=['textes','reponses','quartiers'].includes(st.temTab)?st.temTab:'textes';
+  const quand=iso=>{ const m=MTLF.format(new Date(iso)); return `${dfr(m.slice(0,10))} ${m.slice(11,16)}`; };
   const lib=(k,v)=>{ const Q=temQ(k); return Q.t==='note'?v+' / 5':(Array.isArray(v)?v:[v]).map(c=>(Q.o.find(o=>o[0]===c)||[c,c])[1]).join(', '); };
-  const ST={attente:['à relire','mid'],publie:['publié','ok'],refuse:['refusé','']};
-  return `<section class="view">${adminHead('Administration · Témoignages',true)}
-  <div class="note small" style="display:grid;gap:4px"><span>Chaque réponse compte tout de suite dans les statistiques. Un <strong>témoignage libre</strong> n’est affiché sur le site qu’après votre accord. Supprimer une réponse la retire aussi des statistiques.</span>
-    <span>Aucune donnée d’identité n’est enregistrée avec une réponse. Un quartier devient un choix proposé quand ${TEM_QUARTIER_MIN} réponses le citent : retirez-le d’une réponse s’il est déplacé.</span></div>
-  ${TEM_DEMO?'<div class="note small"><strong>Maquette :</strong> réponses d’exemple inventées ; les actions sont simulées.</div>':''}
-  <div class="toolbar" style="justify-content:space-between"><div class="field"><label for="temAf">Afficher</label><select id="temAf">${[['','Toutes les réponses ('+all.length+')'],['attente','Témoignages à relire ('+nAtt+')'],['publie','Témoignages publiés'],['refuse','Témoignages refusés']].map(([v,l])=>`<option value="${v}" ${v===f?'selected':''}>${l}</option>`).join('')}</select></div>
-    <button class="btn ghost" type="button" id="temAdmReload">Actualiser</button></div>
-  ${d===null?'<p class="muted">Chargement…</p>':d&&d.indisponible?'<div class="note small">Réponses indisponibles : pas de réponse du serveur.</div>':!list.length?'<p class="muted">Aucune réponse à afficher.</p>':''}
-  ${list.slice(0,200).map(x=>`<article class="panel" style="gap:8px">
-    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center">
-      <span><strong>${quand(x.at)}</strong> · ${x.type.toUpperCase()} · ${esc(zoneLabel(x.zone))} · ${x.debut} → ${x.fin||'en cours'}${x.quartier?` · <span class="pill">${esc(x.quartier)}</span>`:''}</span>
-      <span style="display:flex;gap:8px;flex-wrap:wrap">${x.quartier?`<button class="btn ghost" type="button" data-temadm="quartier" data-id="${Number(x.id)}">Retirer le quartier</button>`:''}<button class="btn ghost" type="button" data-temadm="supprimer" data-id="${Number(x.id)}">Supprimer la réponse</button></span></div>
-    <div class="small">Loyer : <strong class="num">${x.m.log==null?'—':ep0(x.m.log)+' €'}</strong>${x.dev!=='EUR'&&x.ml&&x.ml.log!=null?` (${ep0(x.ml.log)} ${esc(x.dev)})`:''} · satisfaction ${x.r.global} / 5 · ${esc(lib('finmois',x.r.finmois))}</div>
-    <details><summary class="small">Toutes les réponses</summary><ul class="small" style="margin:6px 0 0;padding-left:18px">${TEM_Q.map(Q=>`<li>${esc(Q.c||Q.q)} : <strong>${esc(lib(Q.k,x.r[Q.k]))}</strong></li>`).join('')}
-      <li>Dépenses (€) : ${TEM_POSTES.map(([c,l])=>`${l} ${x.m[c]==null?'—':ep0(x.m[c])}`).join(' · ')}</li></ul></details>
-    ${x.texte?`<div style="display:grid;gap:6px"><span><span class="pill ${ST[x.statut]?ST[x.statut][1]:''}">Témoignage ${ST[x.statut]?ST[x.statut][0]:''}</span></span>
+  const periode=x=>`${x.debut} → ${x.fin||'en cours'}`, nb=f=>all.filter(x=>x.texte&&x.statut===f).length, nAtt=nb('attente');
+  const ST={attente:['à relire','mid'],publie:['publié','ok'],refuse:['refusé','']}, pill=x=>x.texte&&ST[x.statut]?`<span class="pill ${ST[x.statut][1]}">${ST[x.statut][0]}</span>`:'<span class="muted">—</span>';
+  const kpi=(v,l)=>`<div class="tkpi"><b class="num">${v}</b><span class="small muted">${l}</span></div>`;
+  const boutons=x=>`${x.statut!=='publie'?`<button class="btn" type="button" data-temadm="publier" data-id="${Number(x.id)}">Publier</button>`:''}${x.statut!=='refuse'?`<button class="btn ghost" type="button" data-temadm="refuser" data-id="${Number(x.id)}">${x.statut==='publie'?'Retirer du site':'Refuser'}</button>`:''}`;
+  let h='';
+  if(d===null) h='<p class="muted">Chargement…</p>';
+  else if(d&&d.indisponible) h='<div class="note small">Réponses indisponibles : pas de réponse du serveur.</div>';
+  else if(tab==='textes'){ const f=ST[st.temAf]?st.temAf:'attente', l=all.filter(x=>x.texte&&x.statut===f);
+    h=`<div class="toolbar"><div class="field"><label for="temAf">Afficher</label><select id="temAf">${[['attente','À relire'],['publie','Publiés'],['refuse','Refusés']].map(([v,t])=>`<option value="${v}" ${v===f?'selected':''}>${t} (${nb(v)})</option>`).join('')}</select></div></div>
+    ${l.length?l.map(x=>`<article class="panel" style="gap:8px">
+      <div class="small muted">${x.type.toUpperCase()} · ${esc(zoneLabel(x.zone))} · ${periode(x)} · satisfaction ${x.r.global} / 5 · reçu le ${quand(x.at)}</div>
       <div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.texte)}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">${x.statut!=='publie'?`<button class="btn" type="button" data-temadm="publier" data-id="${Number(x.id)}">Publier le témoignage</button>`:''}${x.statut!=='refuse'?`<button class="btn ghost" type="button" data-temadm="refuser" data-id="${Number(x.id)}">${x.statut==='publie'?'Retirer du site':'Refuser'}</button>`:''}</div></div>`:''}
-  </article>`).join('')}
-  ${list.length>200?`<p class="small muted">Les 200 réponses les plus récentes sont affichées (sur ${list.length}).</p>`:''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${boutons(x)}</div></article>`).join(''):`<p class="muted">${f==='attente'?'Aucun témoignage à relire : tout est traité.':'Aucun témoignage dans cette liste.'}</p>`}`; }
+  else if(tab==='reponses'){ const pays=[...new Set(all.map(x=>x.pays))].sort((a,b)=>a.localeCompare(b,'fr')), fp=pays.includes(st.temAp)?st.temAp:'', l=all.filter(x=>!fp||x.pays===fp), n=st.temAn||25;
+    h=`<div class="toolbar"><div class="field"><label for="temAp">Pays</label><select id="temAp"><option value="">Tous les pays (${all.length})</option>${pays.map(p=>`<option value="${esc(p)}" ${p===fp?'selected':''}>${esc(titleCase(p))} (${all.filter(x=>x.pays===p).length})</option>`).join('')}</select></div></div>
+    ${l.length?`<div class="tscroll"><table class="list atab"><thead><tr><th>Reçue</th><th>Zone</th><th>VI</th><th class="hide-sm">Quartier</th><th class="r">Loyer</th><th class="r">Satisf.</th><th>Témoignage</th><th></th></tr></thead><tbody>
+      ${l.slice(0,n).map(x=>`<tr><td class="small">${quand(x.at)}</td><td>${esc(zoneLabel(x.zone))}</td><td class="small">${x.type.toUpperCase()} · ${periode(x)}</td><td class="hide-sm">${x.quartier?esc(x.quartier):'<span class="muted">—</span>'}</td>
+        <td class="r num">${x.m.log==null?'—':ep0(x.m.log)+' €'}</td><td class="r num">${x.r.global} / 5</td><td>${pill(x)}</td>
+        <td class="r"><button class="linkbtn" type="button" data-temopen="${Number(x.id)}" aria-expanded="${st.temOpen===x.id}">${st.temOpen===x.id?'Fermer':'Détail'}</button></td></tr>
+        ${st.temOpen===x.id?`<tr><td colspan="8" style="white-space:normal"><div class="tadm">
+          ${TEM_ETAPES.slice(1,5).map(([c,t])=>`<div><strong>${t}</strong><ul>${TEM_Q.filter(Q=>Q.s===c).map(Q=>`<li><span>${esc(Q.c||Q.q)}</span><strong>${esc(lib(Q.k,x.r[Q.k]))}</strong></li>`).join('')}
+            ${c==='budget'?TEM_POSTES.map(([p,t2])=>`<li><span>${t2}</span><strong>${x.m[p]==null?'—':ep0(x.m[p])+' €'}${x.dev!=='EUR'&&x.ml&&x.ml[p]!=null?` <span class="small muted">(${ep0(x.ml[p])} ${esc(x.dev)})</span>`:''}</strong></li>`).join(''):''}</ul></div>`).join('')}</div>
+          ${x.texte?`<div style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0">${esc(x.texte)}</div>`:''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${x.texte?boutons(x):''}<button class="btn ghost" type="button" data-temadm="supprimer" data-id="${Number(x.id)}">Supprimer la réponse</button></div></td></tr>`:''}`).join('')}</tbody></table></div>
+      ${l.length>n?`<div><button class="btn ghost" type="button" id="temAdmPlus">Afficher 50 réponses de plus (${l.length-n} restantes)</button></div>`:''}
+      <p class="small muted" style="margin:0">Heures de Montréal. Montants en euros. « Détail » montre toutes les réponses de la ligne et permet de la supprimer.</p>`:'<p class="muted">Aucune réponse pour l’instant.</p>'}`; }
+  else { const g={}; all.forEach(x=>{ if(!x.quartier) return; const c=temCleQuartier(x.quartier), e=((g[x.zone]??={})[c]??={n:0,nom:x.quartier}); e.n++; });
+    const l=Object.entries(g).flatMap(([z,o])=>Object.values(o).map(e=>({z,...e}))).sort((a,b)=>zoneLabel(a.z).localeCompare(zoneLabel(b.z),'fr')||b.n-a.n||a.nom.localeCompare(b.nom,'fr'));
+    h=l.length?`<div class="tscroll"><table class="list atab"><thead><tr><th>Zone</th><th>Quartier</th><th class="r">Réponses</th><th>Dans la liste proposée</th><th></th></tr></thead><tbody>
+      ${l.map(e=>`<tr><td>${esc(zoneLabel(e.z))}</td><td><strong>${esc(e.nom)}</strong></td><td class="r num">${e.n}</td><td>${e.n>=TEM_QUARTIER_MIN?'<span class="pill ok">oui</span>':`<span class="muted small">pas encore (il faut ${TEM_QUARTIER_MIN} réponses)</span>`}</td>
+        <td class="r"><button class="linkbtn" type="button" data-temadm="quartier" data-zone="${esc(e.z)}" data-nom="${esc(e.nom)}">Retirer</button></td></tr>`).join('')}</tbody></table></div>
+      <p class="small muted" style="margin:0">« Retirer » efface ce quartier des réponses de la zone (faute de frappe, texte déplacé) ; les réponses restent comptées.</p>`:'<p class="muted">Aucun quartier indiqué pour l’instant.</p>'; }
+  return `<section class="view">${adminHead('Administration · Témoignages',true)}
+  ${TEM_DEMO?'<div class="note small"><strong>Maquette :</strong> réponses d’exemple inventées ; les actions sont simulées.</div>':''}
+  <div class="tkpis">${kpi(all.length,'réponses reçues')}${kpi(new Set(all.map(x=>x.pays)).size,'pays')}${kpi(nAtt,'témoignage'+(nAtt>1?'s':'')+' à relire')}${kpi(nb('publie'),'témoignage'+(nb('publie')>1?'s':'')+' publié'+(nb('publie')>1?'s':''))}</div>
+  <div class="toolbar" style="justify-content:space-between"><div class="seg" role="group" aria-label="Affichage">${[['textes',`Témoignages${nAtt?` (${nAtt} à relire)`:''}`],['reponses','Réponses'],['quartiers','Quartiers']].map(([c,t])=>`<button type="button" data-temtab="${c}" aria-pressed="${c===tab}">${t}</button>`).join('')}</div>
+    <button class="btn ghost" type="button" id="temAdmReload">Actualiser</button></div>
+  ${h}
+  <p class="small muted" style="margin:0">Une réponse compte tout de suite dans les statistiques ; un témoignage libre ne s’affiche sur le site qu’après votre accord. Aucune donnée d’identité n’est enregistrée.</p>
   </section>`;
 };
 

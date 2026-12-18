@@ -29,6 +29,9 @@ const TEM_Q=[
   {k:'reco', s:'satisf', t:'un', q:'Recommanderiez-vous cette destination à un futur volontaire ?', o:[['oui','Oui, sans hésiter'],['plutot','Plutôt oui'],['plutotnon','Plutôt non'],['non','Non']]},
   {k:'suite', s:'satisf', t:'un', q:'Après votre VI (réalisé ou envisagé)', o:[['surplace','Embauche sur place, même structure'],['groupe','Embauche ailleurs, même structure'],['autre','Emploi chez un autre employeur'],['etudes','Reprise d’études'],['recherche','Recherche d’emploi'],['nsp','Je ne sais pas encore']]},
 ];
+const temMoisCourant=()=>new Date().toISOString().slice(0,7);
+// Zones proposées : seulement celles qui ont une indemnité aujourd'hui (les zones retirées des arrêtés sont écartées)
+const temZonesActives=zones=>Object.fromEntries(Object.entries(zones).filter(([,Z])=>[Z.vie,Z.via].some(a=>Array.isArray(a)&&a.slice(-2).some(v=>v!=null))));
 const temMoisN=m=>{ const [y,mm]=m.split('-').map(Number); return y*12+mm-1; };
 const temCleQuartier=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 // Contrôle d'une réponse. ctx = {zones:{ZONE:{p:pays,d:monnaie}}, mois:'AAAA-MM' (mois en cours), fx:monnaie=>unités pour 1 € (ou null)}
@@ -39,10 +42,10 @@ function temValider(b,ctx){
   const Z=typeof b.zone==='string'&&Object.prototype.hasOwnProperty.call(ctx.zones,b.zone)?ctx.zones[b.zone]:null; if(!Z) return err('Choisissez votre pays et votre zone.');
   const re=/^\d{4}-(0[1-9]|1[0-2])$/;
   if(typeof b.debut!=='string'||!re.test(b.debut)||b.debut<'2010-01'||b.debut>ctx.mois) return err('Vérifiez le mois de début de votre VI.');
-  const fin=b.fin==null||b.fin===''?null:b.fin;
-  if(fin!==null&&(typeof fin!=='string'||!re.test(fin)||fin<b.debut)) return err('Vérifiez le mois de fin de votre VI.');
-  if(fin!==null&&fin>ctx.mois) return err('Si votre VI n’est pas terminé, cochez « VI en cours ».');
-  if(temMoisN(fin??ctx.mois)-temMoisN(b.debut)+1>TEM_DUREE_MAX) return err(`Un VI dure ${TEM_DUREE_MAX} mois au plus : vérifiez les dates.`);
+  const fin=b.fin;
+  if(typeof fin!=='string'||!re.test(fin)) return err('Indiquez le mois de fin de votre VI (la fin prévue s’il est en cours).');
+  if(fin<b.debut) return err('La fin du VI ne peut pas être avant son début.');
+  if(temMoisN(fin)-temMoisN(b.debut)+1>TEM_DUREE_MAX) return err(`Un VI dure ${TEM_DUREE_MAX} mois au plus : vérifiez les dates.`);
   let quartier=null;
   if(b.quartier!=null&&String(b.quartier).trim()){ const q=String(b.quartier).normalize('NFC').replace(/\s+/g,' ').trim();
     if(q.length<2||q.length>40||!/^[\p{L}\p{N}][\p{L}\p{M}\p{N}' ’\-\/]*$/u.test(q)||/www|http/i.test(q)) return err('Quartier : 2 à 40 caractères ; lettres, chiffres, espaces et tirets seulement.');
@@ -73,17 +76,22 @@ function temValider(b,ctx){
 function temMed(v,p=0.5){ const a=[...v].sort((x,y)=>x-y), i=(a.length-1)*p, lo=Math.floor(i), hi=Math.ceil(i); return Math.round(a[lo]+(a[hi]-a[lo])*(i-lo)); }
 // Statistiques d'un groupe de réponses (le groupe compte déjà au moins TEM_SEUIL réponses)
 function temAgreger(rows){
-  const n=rows.length, a={n, vie:rows.filter(x=>x.type==='vie').length, enCours:rows.filter(x=>!x.fin).length, q:{}, notes:{}, m:{}, parLogt:{}};
+  const n=rows.length, auj=temMoisCourant(), a={n, vie:rows.filter(x=>x.type==='vie').length, enCours:rows.filter(x=>!x.fin||x.fin>=auj).length, q:{}, notes:{}, m:{}, parLogt:{}};
   for(const Q of TEM_Q){
     if(Q.t==='note'){ const d=[0,0,0,0,0]; rows.forEach(x=>{ const v=x.r[Q.k]; if(v>=1&&v<=5) d[v-1]++; });
       const c=d.reduce((s,x)=>s+x,0); a.notes[Q.k]={n:c, moy:c?Math.round(d.reduce((s,x,i)=>s+x*(i+1),0)/c*100)/100:null, d}; }
     else { const o={}; Q.o.forEach(([c])=>o[c]=0); rows.forEach(x=>{ const v=x.r[Q.k]; (Array.isArray(v)?v:[v]).forEach(c=>{ if(c in o) o[c]++; }); }); a.q[Q.k]=o; } }
   for(const [c] of TEM_POSTES){ const v=rows.map(x=>x.m[c]).filter(x=>x!=null); if(v.length>=TEM_SEUIL) a.m[c]={n:v.length, med:temMed(v), q1:temMed(v,0.25), q3:temMed(v,0.75)}; }
   const tot=rows.filter(x=>TEM_POSTES.every(([c])=>x.m[c]!=null)).map(x=>TEM_POSTES.reduce((s,[c])=>s+x.m[c],0)); if(tot.length>=TEM_SEUIL) a.tot={n:tot.length, med:temMed(tot)};
-  const du=rows.filter(x=>x.fin).map(x=>temMoisN(x.fin)-temMoisN(x.debut)+1); if(du.length>=TEM_SEUIL) a.duree=temMed(du);
+  const du=rows.filter(x=>x.fin&&x.fin<auj).map(x=>temMoisN(x.fin)-temMoisN(x.debut)+1); if(du.length>=TEM_SEUIL) a.duree=temMed(du);
   // Croisement : situation selon le type de logement (seulement les types comptant assez de réponses)
   TEM_Q.find(Q=>Q.k==='logt').o.forEach(([c])=>{ const g=rows.filter(x=>x.r.logt===c); if(g.length<TEM_SEUIL) return; const l=g.map(x=>x.m.log).filter(x=>x!=null);
     a.parLogt[c]={n:g.length, epargne:Math.round(g.filter(x=>x.r.finmois==='conf'||x.r.finmois==='peu').length/g.length*100), adapt:Math.round(g.reduce((s,x)=>s+x.r.adapt,0)/g.length*10)/10, loyer:l.length>=TEM_SEUIL?temMed(l):null}; });
+  // Évolution : une réponse compte pour chaque année civile couverte par le VI ; seules les années comptant assez de réponses sont gardées
+  a.parAn={}; const ans={};
+  rows.forEach(x=>{ const f=x.fin&&x.fin<auj?x.fin:auj; for(let y=+x.debut.slice(0,4); y<=+f.slice(0,4); y++) (ans[y]??=[]).push(x); });
+  Object.entries(ans).forEach(([y,g])=>{ if(g.length<TEM_SEUIL) return; const l=g.map(x=>x.m.log).filter(x=>x!=null), moy=k=>Math.round(g.reduce((s,x)=>s+x.r[k],0)/g.length*100)/100, part=(k,c)=>Math.round(g.filter(x=>c.includes(x.r[k])).length/g.length*100);
+    a.parAn[y]={n:g.length, global:moy('global'), adapt:moy('adapt'), vie:moy('vie'), secu:moy('secu'), ep:part('finmois',['conf','peu']), reco:part('reco',['oui','plutot']), loyer:l.length>=TEM_SEUIL?temMed(l):null}; });
   return a;
 }
 // Tout ce que le site public reçoit : uniquement des totaux par groupe, les quartiers cités plusieurs fois et les témoignages publiés
@@ -97,7 +105,7 @@ function temStats(rows){
     const li=Object.values(k).filter(e=>e.n>=TEM_QUARTIER_MIN).map(e=>[Object.entries(e.f).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0]))[0][0], e.n]).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0]));
     if(li.length) quartiers[z]=li; }));
   const textes=rows.filter(x=>x.texte&&x.statut==='publie').sort((x,y)=>(y.id||0)-(x.id||0)).slice(0,300)
-    .map(x=>({pays:x.pays, zone:x.zone, type:x.type, de:x.debut.slice(0,4), a:x.fin?x.fin.slice(0,4):null, note:x.r.global, texte:x.texte}));
+    .map(x=>({pays:x.pays, zone:x.zone, type:x.type, de:x.debut.slice(0,4), a:(x.fin||x.debut).slice(0,4), cours:!x.fin||x.fin>=temMoisCourant(), note:x.r.global, texte:x.texte}));
   return {seuil:TEM_SEUIL, n:rows.length, nPays:Object.keys(pays).length, monde:grp(rows), pays, quartiers, textes};
 }
-export { TEM_SEUIL, TEM_QUARTIER_MIN, TEM_TEXTE_MAX, TEM_DUREE_MAX, TEM_DELAI_MOIS, TEM_POSTES, TEM_Q, temCleQuartier, temValider, temAgreger, temStats };
+export { TEM_SEUIL, TEM_QUARTIER_MIN, TEM_TEXTE_MAX, TEM_DUREE_MAX, TEM_DELAI_MOIS, TEM_POSTES, TEM_Q, temCleQuartier, temZonesActives, temValider, temAgreger, temStats };
