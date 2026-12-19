@@ -333,6 +333,9 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.15.2
+- Référencement : titres et descriptions des pages rédigés selon les recherches des internautes (« salaire VIE », grille de l’année, classement des pays…), questions fréquentes avec réponses chiffrées et date de mise à jour des données
+
 ### Version 1.15.1
 - Référencement : chaque page contient désormais, dès son chargement, un vrai texte lisible par les moteurs de recherche (explication de l’indemnité, montants officiels par pays, évolution de la part fixe) ; l’affichage pour les visiteurs ne change pas
 
@@ -346,10 +349,6 @@ Deux branches seulement :
 
 ### Version 1.14.9
 - Questionnaire Témoignages : un quartier est proposé aux suivants dès sa première saisie (il fallait 2 réponses identiques auparavant) ; l’espace admin permet toujours de le retirer
-
-### Version 1.14.8
-- Espace admin, module « Épargne en VI » : bouton « Mettre à jour taux de change et coût de la vie » (même import que le module Pouvoir d’achat VI) et détail des raisons des estimations non mises à jour ; les estimations sont recalculées dès la fin de l’import
-- Espace admin, module « Épargne en VI » : estimations à surveiller regroupées par pays, avec une pastille de couleur par problème (non mise à jour, pays voisin, indice des prix particulier) et une légende
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

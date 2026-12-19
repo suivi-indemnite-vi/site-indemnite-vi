@@ -2,6 +2,9 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.15.2
+- Référencement : titres et descriptions des pages rédigés selon les recherches des internautes (« salaire VIE », grille de l’année, classement des pays…), questions fréquentes avec réponses chiffrées et date de mise à jour des données
+
 ### Version 1.15.1
 - Référencement : chaque page contient désormais, dès son chargement, un vrai texte lisible par les moteurs de recherche (explication de l’indemnité, montants officiels par pays, évolution de la part fixe) ; l’affichage pour les visiteurs ne change pas
 

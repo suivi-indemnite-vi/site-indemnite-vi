@@ -297,6 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.15.2', d:'', items:['Référencement : titres et descriptions des pages rédigés selon les recherches des internautes (« salaire VIE », grille de l’année, classement des pays…), questions fréquentes avec réponses chiffrées et date de mise à jour des données']},
   {v:'1.15.1', d:'', items:['Référencement : chaque page contient désormais, dès son chargement, un vrai texte lisible par les moteurs de recherche (explication de l’indemnité, montants officiels par pays, évolution de la part fixe) ; l’affichage pour les visiteurs ne change pas']},
   {v:'1.15.0', d:'', items:['Espace admin, Statistiques : nouveau bloc « Sources des visiteurs » — accès direct ou lien collé (WhatsApp, e-mail…), moteurs de recherche, réseaux sociaux, assistants IA, autres sites — avec les principaux sites d’origine et les étiquettes utm_source des liens ; robots jamais comptés', 'Mesure d’audience : seul le nom du site d’où vient le visiteur est noté, jamais l’adresse de la page ni ses recherches', 'Référencement : plan du site avec une date de mise à jour stable, adresse canonique complète et fil d’Ariane pour les moteurs de recherche']},
   {v:'1.14.10', d:'', items:['Questionnaire Témoignages : un VI de 24 mois dont le mois de fin est le même que le mois de début (août 2025 → août 2027, par exemple) est de nouveau accepté']},

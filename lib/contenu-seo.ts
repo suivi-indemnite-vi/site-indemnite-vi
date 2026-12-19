@@ -1,91 +1,142 @@
 import { buildExports } from '@/lib/export';
-import { PAGES, type Page } from '@/lib/pages';
+import { PAGES, titrePage, type Page } from '@/lib/pages';
 
 /**
  * Contenu écrit par le serveur dans chaque page, lisible par les moteurs de recherche (et sans JavaScript).
  * Les visiteurs ne le voient pas : public/app.js le remplace par l'affichage complet dès que la page a chargé.
  * Tous les montants viennent de la base (arrêtés publiés au Journal officiel) : rien n'est inventé.
+ * Rédaction pensée pour les recherches réelles des internautes (« salaire VIE », « indemnité VIE Japon »,
+ * « grille VIE 2026 », « combien gagne un VIE »…) : questions-réponses, fourchettes chiffrées, date de mise à jour.
  */
 const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const nom = (z: string) => z.toLowerCase().replace(/(^|[\s(,-])([^\s(,-])/g, (_m, a, b) => a + b.toUpperCase());
 const eur = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u202f/g, ' ') + ' €';
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const moisTxt = (m: string) => { const [a, mm] = m.split('-'); return `${MOIS[Number(mm) - 1]} ${a}`; };
+const jourTxt = (d: string) => { const [a, mm, j] = d.split('-'); return `${Number(j)}${j === '01' ? 'er' : ''} ${MOIS[Number(mm) - 1]} ${a}`; };
 const p = (t: string) => `<p>${t}</p>`;
 const lien = (vue: string, texte: string) => { const x = PAGES.find(q => q.vue === vue); return x ? `<a href="${x.chemin}">${esc(texte)}</a>` : esc(texte); };
 
 type Ligne = { z: string; geo: number; total: number };
+type Donnees = { fixe: number; effet?: string; maj?: string; lignes: Ligne[]; fixes: [string, number][] };
 
 /** Montants VIE en vigueur : part fixe + part géographique de chaque zone */
-async function montants() {
+async function montants(): Promise<Donnees | null> {
   const { data, histo } = await buildExports() as any;
-  const fixes: [string, number][] = histo.fixe ?? [];
+  const fixes: [string, number][] = (histo.fixe ?? []).map((f: any[]) => [f[0], f[1]]);
   const fixe = fixes.at(-1)?.[1];
   if (fixe == null || !data.zones?.length) return null;
-  const effet: string | undefined = histo.arretes?.cur?.effet?.slice(0, 7);
   const lignes: Ligne[] = data.zones.map((x: any) => ({ z: x.z, geo: x.geo, total: fixe + x.geo }))
     .sort((a: Ligne, b: Ligne) => a.z.localeCompare(b.z, 'fr'));
-  return { fixe, effet, lignes, fixes };
+  return { fixe, effet: histo.arretes?.cur?.effet?.slice(0, 7), maj: data.generated, lignes, fixes };
 }
 
 const tableau = (lignes: Ligne[], fixe: number, legende: string) =>
-  `<table><caption>${esc(legende)}</caption><thead><tr><th>Pays / ville</th><th>Part fixe</th><th>Part géographique</th><th>Total mensuel</th></tr></thead><tbody>${
+  `<table><caption>${esc(legende)}</caption><thead><tr><th>Pays / ville</th><th>Part fixe</th><th>Part géographique</th><th>Indemnité VIE mensuelle</th></tr></thead><tbody>${
     lignes.map(l => `<tr><td>${esc(nom(l.z))}</td><td>${eur(fixe)}</td><td>${eur(l.geo)}</td><td>${eur(l.total)}</td></tr>`).join('')}</tbody></table>`;
 
-/** Textes propres à chaque page (après le titre et la description) */
-async function corps(page: Page): Promise<string> {
+/** Questions-réponses : affichées dans la page et décrites pour les moteurs (FAQPage) */
+type QR = [string, string];
+const faqHtml = (qr: QR[]) => qr.length ? `<h2>Questions fréquentes</h2>${qr.map(([q, r]) => `<h3>${esc(q)}</h3>${p(r)}`).join('')}` : '';
+
+/** Repères chiffrés communs (fourchette, médiane, zones extrêmes) */
+function reperes(m: Donnees) {
+  const tri = [...m.lignes].sort((a, b) => b.total - a.total);
+  const med = tri[Math.floor(tri.length / 2)];
+  return { tri, haut: tri[0], bas: tri.at(-1)!, med };
+}
+
+const COMPOSITION = 'L’indemnité mensuelle d’un volontaire international en entreprise (VIE) ou en administration (VIA), souvent appelée « salaire VIE », se compose de deux parts : une <strong>part fixe</strong>, identique dans tous les pays, et une <strong>part géographique</strong>, qui dépend du pays et parfois de la ville d’affectation. Les montants sont fixés par arrêtés publiés au Journal officiel et révisés chaque trimestre.';
+
+function faqCommune(m: Donnees | null): QR[] {
+  if (!m) return [];
+  const { haut, bas, med } = reperes(m);
+  const quand = m.effet ? ` au 1er ${moisTxt(m.effet)}` : '';
+  return [
+    ['Combien gagne un VIE par mois ?', `${quand ? 'Au' + quand.slice(3) : 'Actuellement'}, l’indemnité mensuelle d’un VIE va de ${eur(bas.total)} (${nom(bas.z)}) à ${eur(haut.total)} (${nom(haut.z)}), part fixe de ${eur(m.fixe)} comprise. La moitié des ${m.lignes.length} zones se situe au-dessus de ${eur(med.total)}.`],
+    ['Comment est calculée l’indemnité VIE ?', 'Elle additionne une part fixe, la même partout, et une part géographique propre à chaque zone d’affectation, fixée par arrêté publié au Journal officiel et révisée chaque trimestre.'],
+    ['Quelle différence entre l’indemnité VIE et l’indemnité VIA ?', 'Le calcul est le même (part fixe + part géographique), mais la part géographique du VIA peut différer de celle du VIE dans certaines zones. Le site affiche les deux barèmes.'],
+    ['L’indemnité VIE suffit-elle pour vivre sur place ?', 'Cela dépend du pays : du coût de la vie, du loyer et du taux de change. Le module Pouvoir d’achat convertit l’indemnité en monnaie locale, le simulateur d’épargne estime ce qu’il reste chaque mois, et les témoignages de volontaires donnent les loyers et budgets réels.'],
+  ];
+}
+
+/** Textes propres à chaque page (après le titre et la description) ; renvoie aussi la FAQ de la page */
+async function corps(page: Page): Promise<{ html: string; faq: QR[] }> {
   const m = await montants().catch(() => null);
   const quand = m?.effet ? ` au 1er ${moisTxt(m.effet)}` : '';
-  const vie = p('L’indemnité mensuelle d’un volontaire international en entreprise (VIE) ou en administration (VIA) se compose de deux parts : une <strong>part fixe</strong>, identique dans tous les pays, et une <strong>part géographique</strong>, qui dépend du pays et parfois de la ville d’affectation. Les montants sont fixés par arrêtés publiés au Journal officiel et révisés chaque trimestre.');
+  const maj = m?.maj ? p(`<small>Données mises à jour le ${jourTxt(m.maj)}.</small>`) : '';
+  const base = p(COMPOSITION);
   switch (page.vue) {
     case 'accueil': {
-      if (!m) return vie;
-      const tri = [...m.lignes].sort((a, b) => b.total - a.total);
-      return vie + p(`Part fixe en vigueur${quand} : <strong>${eur(m.fixe)}</strong> par mois. Le site suit ${m.lignes.length} zones d’affectation (pays ou villes).`)
-        + `<h2>Indemnités VIE les plus élevées</h2>${tableau(tri.slice(0, 10), m.fixe, `Les 10 zones où l’indemnité VIE est la plus élevée${quand}`)}`
-        + `<h2>Indemnités VIE les plus basses</h2>${tableau(tri.slice(-10).reverse(), m.fixe, `Les 10 zones où l’indemnité VIE est la plus basse${quand}`)}`
-        + p(`Tous les montants : ${lien('pays', 'grille détaillée des indemnités par pays et par ville')}. Pour savoir ce que vaut l’indemnité sur place : ${lien('remuneration', 'pouvoir d’achat en monnaie locale')}.`);
+      if (!m) return { html: base, faq: [] };
+      const { tri } = reperes(m), faq = faqCommune(m);
+      return { faq, html: base + maj
+        + `<h2>Combien gagne un VIE en ${m.effet?.slice(0, 4) ?? ''} ?</h2>` + p(faq[0][1] + ` Montant par pays et par ville : ${lien('pays', 'grille complète des indemnités VIE et VIA')}.`)
+        + `<h2>Pays où l’indemnité VIE est la plus élevée</h2>${tableau(tri.slice(0, 10), m.fixe, `Les 10 zones les mieux indemnisées${quand}`)}`
+        + `<h2>Pays où l’indemnité VIE est la plus basse</h2>${tableau(tri.slice(-10).reverse(), m.fixe, `Les 10 zones les moins indemnisées${quand}`)}`
+        + `<h2>Ce que vaut vraiment l’indemnité sur place</h2>` + p(`Un montant élevé en euros ne garantit pas un bon niveau de vie : tout dépend des prix et du taux de change. Voir le ${lien('remuneration', 'pouvoir d’achat en monnaie locale')}, le ${lien('epargne', 'simulateur d’épargne')}, le ${lien('comparaison', 'classement des pays')} et les ${lien('temoignages', 'témoignages de volontaires')}.`)
+        + faqHtml(faq) };
     }
-    case 'pays':
-      return vie + (m ? p(`Montants mensuels de l’indemnité VIE${quand}, part fixe de ${eur(m.fixe)} comprise, pour les ${m.lignes.length} zones d’affectation.`)
-        + tableau(m.lignes, m.fixe, `Indemnité mensuelle VIE par pays et par ville${quand}`) : '');
+    case 'pays': {
+      if (!m) return { html: base, faq: [] };
+      const faq = faqCommune(m).slice(0, 3);
+      return { faq, html: base + maj
+        + p(`Montant mensuel de l’indemnité VIE${quand} pour chacune des ${m.lignes.length} zones d’affectation, part fixe de ${eur(m.fixe)} comprise. Certains pays ont plusieurs zones (capitale, grandes villes, reste du pays). Pour le barème VIA et les sources de chaque montant, utilisez la grille interactive.`)
+        + tableau(m.lignes, m.fixe, `Indemnité mensuelle VIE par pays et par ville${quand}`) + faqHtml(faq) };
+    }
     case 'comparaison': {
-      if (!m) return vie;
-      const tri = [...m.lignes].sort((a, b) => b.total - a.total);
-      return vie + p('La carte et le classement comparent les pays selon l’indemnité en euros, le taux de change et l’évolution du coût de la vie sur place.')
+      if (!m) return { html: base, faq: [] };
+      const { tri } = reperes(m);
+      return { faq: [], html: base + maj
+        + p('La carte du monde et le classement comparent les pays selon l’indemnité en euros, le taux de change et l’évolution du coût de la vie sur place. Une indemnité élevée compense souvent un coût de la vie élevé ou des conditions de vie difficiles : le classement par pouvoir d’achat est donc différent du classement en euros.')
         + `<h2>Les 20 zones les mieux indemnisées</h2>${tableau(tri.slice(0, 20), m.fixe, `Indemnité VIE la plus élevée${quand}`)}`
         + `<h2>Les 20 zones les moins indemnisées</h2>${tableau(tri.slice(-20).reverse(), m.fixe, `Indemnité VIE la plus basse${quand}`)}`
-        + p(`Toutes les zones : ${lien('pays', 'grille détaillée des indemnités')}.`);
+        + p(`Toutes les zones : ${lien('pays', 'grille détaillée des indemnités')}. Méthode : ${lien('methodo', 'calcul et sources')}.`) };
     }
-    case 'historique':
-      return vie + p('L’historique remonte à 2014 : part fixe, part géographique de chaque zone, taux de change mensuel de la Banque centrale européenne et inflation locale, avec un graphique et les données téléchargeables.')
-        + (m && m.fixes.length ? `<h2>Évolution de la part fixe</h2><table><thead><tr><th>Depuis</th><th>Part fixe mensuelle</th></tr></thead><tbody>${
-          [...m.fixes].reverse().map(([mo, v]) => `<tr><td>${moisTxt(mo)}</td><td>${eur(v)}</td></tr>`).join('')}</tbody></table>` : '');
+    case 'historique': {
+      const f = m?.fixes ?? [];
+      const evo = f.length > 1 ? p(`La part fixe est passée de ${eur(f[0][1])} (${moisTxt(f[0][0])}) à ${eur(f.at(-1)![1])} (${moisTxt(f.at(-1)![0])}), soit ${((f.at(-1)![1] / f[0][1] - 1) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} % d’augmentation.`) : '';
+      return { faq: [], html: base + maj
+        + p('L’historique remonte à 2014 : part fixe, part géographique de chaque zone, taux de change mensuel de la Banque centrale européenne et inflation locale, avec un graphique et les données téléchargeables. Il permet de voir si l’indemnité a suivi la hausse des prix dans votre pays d’affectation.')
+        + (f.length ? `<h2>Évolution de la part fixe de l’indemnité VIE</h2>${evo}<table><thead><tr><th>Depuis</th><th>Part fixe mensuelle</th></tr></thead><tbody>${
+          [...f].reverse().map(([mo, v]) => `<tr><td>${moisTxt(mo)}</td><td>${eur(v)}</td></tr>`).join('')}</tbody></table>` : '') };
+    }
     case 'remuneration':
-      return vie + p('Le module Pouvoir d’achat convertit l’indemnité en monnaie locale au taux de change de la Banque centrale européenne, puis compare son évolution à l’inflation du pays : on voit si l’indemnité permet d’acheter plus ou moins qu’au début du volontariat.')
-        + p(`Choisissez une zone pour voir le détail mois par mois. Les montants en euros sont dans la ${lien('pays', 'grille des indemnités')}.`);
+      return { faq: [], html: base + maj
+        + `<h2>Indemnité VIE en monnaie locale</h2>` + p('Le module Pouvoir d’achat convertit l’indemnité en monnaie locale au taux de change de la Banque centrale européenne, puis compare son évolution à l’inflation du pays : on voit si l’indemnité permet d’acheter plus ou moins qu’au début du volontariat.')
+        + `<h2>Pourquoi le pouvoir d’achat change</h2>` + p('Deux effets se combinent : le taux de change (si l’euro baisse face à la monnaie locale, l’indemnité convertie diminue) et l’inflation sur place (les prix montent). La part géographique est révisée chaque trimestre, avec un décalage.')
+        + p(`Choisissez une zone pour voir le détail mois par mois. Les montants en euros sont dans la ${lien('pays', 'grille des indemnités')}.`) };
     case 'methodo':
-      return vie + p('Sources utilisées : arrêtés publiés au Journal officiel et sur Légifrance pour les montants, Banque centrale européenne pour les taux de change, instituts statistiques nationaux et FMI pour l’inflation. Chaque montant affiché indique le texte officiel dont il provient.');
+      return { faq: [], html: base
+        + `<h2>Calcul de l’indemnité</h2>` + p('Indemnité mensuelle = part fixe + part géographique de la zone d’affectation. La part géographique est fixée par arrêté pour chaque trimestre ; quand l’arrêté du trimestre n’est pas encore publié, le site l’indique et affiche le montant précédent.')
+        + `<h2>Sources officielles</h2><ul><li>Montants : arrêtés publiés au Journal officiel et sur Légifrance (chaque montant affiché renvoie au texte dont il provient).</li><li>Taux de change : Banque centrale européenne.</li><li>Inflation et coût de la vie : instituts statistiques nationaux et Fonds monétaire international (FMI).</li></ul>`
+        + p(`Résultats : ${lien('pays', 'grille des indemnités')}, ${lien('comparaison', 'classement des pays')}, ${lien('historique', 'historique depuis 2014')}.`) };
     case 'epargne':
-      return vie + p('Le simulateur calcule ce qu’il reste chaque mois une fois les dépenses payées (logement, alimentation, transports, loisirs), puis sur toute la durée du volontariat. Les dépenses sont estimées pour chaque pays et peuvent être modifiées : rien n’est enregistré.')
-        + p(`Méthode de calcul des dépenses : ${lien('epargne-methodo', 'méthodologie de l’épargne')}.`);
+      return { faq: [], html: base
+        + `<h2>Combien peut-on épargner en VIE ?</h2>` + p('Le simulateur calcule ce qu’il reste chaque mois une fois les dépenses payées (logement, alimentation, transports, loisirs), puis sur toute la durée du volontariat. Les dépenses sont estimées pour chaque pays et peuvent être modifiées : rien n’est enregistré.')
+        + p(`Méthode : ${lien('epargne-methodo', 'dépenses estimées par pays')}. Comparer les pays : ${lien('epargne-pays', 'où épargne-t-on le plus en VIE ?')}.`) };
     case 'epargne-pays':
-      return vie + p('La comparaison classe les zones selon l’épargne possible chaque mois pour un même volontaire type : indemnité officielle moins dépenses estimées sur place.');
+      return { faq: [], html: base + p('La comparaison classe les zones selon l’épargne possible chaque mois pour un même volontaire type : indemnité officielle moins dépenses estimées sur place. Les zones les mieux indemnisées ne sont pas toujours celles où l’on épargne le plus.') };
     case 'epargne-methodo':
-      return p('Les dépenses estimées partent des dépenses des jeunes adultes en France (INSEE), ajustées au niveau des prix de chaque pays (Banque mondiale), puis mises à jour avec l’inflation locale et le taux de change.');
+      return { faq: [], html: p('Les dépenses estimées partent des dépenses des jeunes adultes en France (INSEE), ajustées au niveau des prix de chaque pays (Banque mondiale), puis mises à jour avec l’inflation locale et le taux de change.') };
     case 'temoignages': case 'temoignages-pays':
-      return p('Les témoignages viennent d’un questionnaire anonyme rempli par des volontaires internationaux : loyer, budget, fins de mois et satisfaction. Les résultats d’un pays ou d’une zone ne sont affichés qu’à partir de 5 réponses.')
-        + p(`Vous êtes ou avez été volontaire ? ${lien('temoignages-repondre', 'Répondre au questionnaire')}.`);
+      return { faq: [], html: p('Les témoignages viennent d’un questionnaire anonyme rempli par des volontaires internationaux (VIE et VIA) : loyer, budget, fins de mois et satisfaction. Les résultats d’un pays ou d’une zone ne sont affichés qu’à partir de 5 réponses.')
+        + p(`Vous êtes ou avez été volontaire ? ${lien('temoignages-repondre', 'Répondre au questionnaire')}.`) };
     case 'temoignages-repondre':
-      return p('Le questionnaire prend environ cinq minutes. Il ne demande ni nom ni adresse e-mail.');
+      return { faq: [], html: p('Le questionnaire prend environ cinq minutes. Il ne demande ni nom ni adresse e-mail.') };
     default:
-      return '';
+      return { faq: [], html: '' };
   }
 }
 
-/** HTML écrit par le serveur dans la zone principale de la page */
-export async function contenuSeo(page: Page): Promise<string> {
+/** HTML écrit par le serveur dans la zone principale, et FAQ de la page (pour les données structurées) */
+export async function contenuSeo(page: Page): Promise<{ html: string; faq: QR[] }> {
   const autres = PAGES.filter(x => x.vue !== page.vue && x.indexer !== false);
-  return `<article><h1>${esc(page.titre)}</h1><p>${esc(page.description)}</p>${await corps(page)}`
-    + `<nav aria-label="Autres pages"><h2>Autres pages du site</h2><ul>${autres.map(x => `<li><a href="${x.chemin}">${esc(x.titre)}</a></li>`).join('')}</ul></nav></article>`;
+  const { html, faq } = await corps(page);
+  return { faq, html: `<article><h1>${esc(titrePage(page))}</h1><p>${esc(page.description)}</p>${html}`
+    + `<nav aria-label="Autres pages"><h2>Autres pages du site</h2><ul>${autres.map(x => `<li><a href="${x.chemin}">${esc(titrePage(x))}</a></li>`).join('')}</ul></nav></article>` };
 }
+
+/** Données structurées FAQPage (questions-réponses affichées dans la page) */
+export const faqJsonLd = (faq: QR[]) => faq.length ? { '@context': 'https://schema.org', '@type': 'FAQPage',
+  mainEntity: faq.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r.replace(/<[^>]+>/g, '') } })) } : null;

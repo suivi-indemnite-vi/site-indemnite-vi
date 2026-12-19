@@ -6,8 +6,8 @@ import { headers } from 'next/headers';
 import { reseauTronque } from '@/lib/reseau';
 import type { Metadata } from 'next';
 import { reglagesSite, jsonScript } from '@/lib/site';
-import { type Page } from '@/lib/pages';
-import { contenuSeo } from '@/lib/contenu-seo';
+import { type Page, titrePage } from '@/lib/pages';
+import { contenuSeo, faqJsonLd } from '@/lib/contenu-seo';
 
 /**
  * Pages publiques : reprise fidèle de la maquette validée. Une adresse par page (/pouvoir-achat, /historique…) ;
@@ -23,7 +23,7 @@ const base = () => (process.env.SITE_URL || 'http://localhost:3000').replace(/\/
 /** Titre, description, adresse canonique et aperçu de partage de la page */
 export function metadonnees(page: Page): Metadata {
   const site = reglagesSite();
-  const titre = page.vue === 'accueil' ? `${site.nom} · ${page.titre}` : `${page.titre} · ${site.nom}`;
+  const titre = page.vue === 'accueil' ? `${titrePage(page)} · ${site.nom}` : `${titrePage(page)} · ${site.nom}`;   // mots-clés en premier : Google coupe les titres longs
   return {
     metadataBase: new URL(base()),
     title: titre, description: page.description,
@@ -31,7 +31,7 @@ export function metadonnees(page: Page): Metadata {
     // Pages secondaires : pas dans les résultats de recherche (les liens restent suivis)
     ...(page.indexer === false ? { robots: { index: false, follow: true } } : {}),
     openGraph: { type: 'website', locale: 'fr_FR', siteName: site.nom, title: titre, description: page.description, url: page.chemin,
-      images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: page.titre }] },
+      images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: titrePage(page) }] },
     twitter: { card: 'summary_large_image', title: titre, description: page.description, images: ['/opengraph-image'] },
   };
 }
@@ -43,12 +43,13 @@ export default async function PageSite({ page }: { page: Page }) {
     : `v${pkg.version} en préparation${process.env.GIT_SHA ? ` · ${process.env.GIT_SHA.slice(0, 7)}` : ''}`;
   const site = reglagesSite();
   // Contenu écrit par le serveur dans la zone principale : texte et montants de la page, liens vers les autres pages
-  const apercuSeo = await contenuSeo(page);
+  const { html: apercuSeo, faq } = await contenuSeo(page);
   const jsonLd: object[] = [{ '@context': 'https://schema.org', '@type': 'WebSite', name: site.nom, url: base() + '/', description: site.description, inLanguage: 'fr' }];
   // Fil d'Ariane (accueil › page) : aide Google à présenter l'adresse de la page dans ses résultats
+  const f = faqJsonLd(faq); if (f) jsonLd.push(f);   // questions-réponses visibles dans la page
   if (page.chemin !== '/') jsonLd.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
     { '@type': 'ListItem', position: 1, name: site.nom, item: base() + '/' },
-    { '@type': 'ListItem', position: 2, name: page.titre, item: base() + page.chemin }] });
+    { '@type': 'ListItem', position: 2, name: titrePage(page), item: base() + page.chemin }] });
   const html = shell.replace('<main class="wrap" id="app"></main>', `<main class="wrap" id="app">${apercuSeo}</main>`).replace('__VERSION__', version).replaceAll('__SITE_NOM__', esc(site.nom)).replaceAll('__SITE_SOUS_TITRE__', esc(site.sousTitre));
   // Mesure d'audience (Umami, sur le serveur du site) : seulement si elle est installée ; le script n'est chargé
   // par app.js que si le visiteur ne l'a pas refusée dans la page Confidentialité.
