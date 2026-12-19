@@ -2821,11 +2821,11 @@ function epAdmTable(){ const est=Object.values(epEstimates()), q=(st.epAdmQ||'')
   const grp=Object.entries(gp).map(([p,l])=>({p,l:l.sort((a,b)=>rk(b)-rk(a)||a.z.localeCompare(b.z)),r:Math.max(...l.map(rk))})).sort((a,b)=>b.r-a.r||a.p.localeCompare(b.p));
   if(!grp.length) return '<p class="small muted" style="margin:0">Aucune zone ne correspond.</p>';
   const cell=(o,c)=>`<td class="r num"${o.man[c]?' style="font-weight:700;color:var(--up)" data-tip="Saisie admin"':''}>${ep0(o.e[c])}</td>`;
-  return `<div class="tscroll"><table class="list"><thead><tr><th>Zone</th><th>Problème</th><th class="r">Total</th>${EP_CATS.map(([c,l])=>`<th class="r">${esc(l.split(' ')[0])}</th>`).join('')}</tr></thead><tbody>
+  return `<div class="tscroll"><table class="list"><thead><tr><th>Zone</th><th>Problème</th><th class="r">Total</th>${EP_CATS.map(([c,l])=>`<th class="r">${esc(l.split(/[ ,]/)[0])}</th>`).join('')}</tr></thead><tbody>
   ${grp.map(g=>(g.l.length>1?`<tr><td colspan="${3+EP_CATS.length}" style="background:rgba(127,127,127,.12);font-weight:700">${esc(titleCase(g.p))} <span class="muted small">· ${g.l.length} zones</span></td></tr>`:'')+g.l.map(o=>{ const ty=epAdmTypes(o);
-    return `<tr style="border-left:4px solid var(--${ty.includes('maj')?'down':ty.includes('voisin')?'warn':'line'})"><td${g.l.length>1?' style="padding-left:22px"':''}><button type="button" class="linkbtn" data-epadm="${esc(o.z)}">${esc(zoneLabel(o.z))}</button></td>
+    return `<tr style="border-left:4px solid var(--${ty.includes('maj')?'down':ty.includes('voisin')?'warn':'line'})"><td${g.l.length>1?' style="padding-left:22px"':''}><button type="button" class="linkbtn" style="text-align:left" data-epadm="${esc(o.z)}">${esc(zoneLabel(o.z))}</button></td>
       <td><span style="display:flex;gap:4px;flex-wrap:wrap">${EP_ADM_T.filter(t=>ty.includes(t[0])).map(([k,c,i,l])=>`<span class="pill ${c}" style="white-space:nowrap">${i} ${l}</span>`).join('')}</span></td>
-      <td class="r num"><strong>${ep0(o.tot)} €</strong></td>${EP_CATS.map(([c])=>cell(o,c)).join('')}</tr>`; }).join('')).join('')}</tbody></table></div>`; }
+      <td class="r num" style="white-space:nowrap"><strong>${ep0(o.tot)} €</strong></td>${EP_CATS.map(([c])=>cell(o,c)).join('')}</tr>`; }).join('')).join('')}</tbody></table></div>`; }
 // Fiche d'une zone : dépenses par poste (automatique / saisie / aujourd'hui), évolution, saisie
 function epAdmFiche(E){ const S=epSerie(E.z), dv=E.dev, P=EP.pays[E.pays], loc=dv!=='EUR';
   const quand=iso=>{ const m=MTLF.format(new Date(iso)); return `${dfr(m.slice(0,10))} ${m.slice(11,16)}`; };
@@ -2882,7 +2882,8 @@ V['admin-epargne']=()=>{
   <div class="panel"><h2>Zones sans estimation</h2>${e.sans.length?`<p class="small" style="margin:0 0 6px">Ces zones ont une indemnité mais aucun pays correspondant dans les estimations : elles n’apparaissent ni dans le simulateur ni dans la comparaison. Relancer le calcul des estimations après avoir ajouté le pays.</p><ul>${e.sans.map(Z=>`<li>${esc(zoneLabel(Z.z))} <span class="muted small">(pays : ${esc(titleCase(Z.pays))})</span></li>`).join('')}</ul>`:'<p class="small muted" style="margin:0">✓ Aucune : toutes les zones en vigueur ont une estimation.</p>'}</div>
   ${st.epAdmZ&&e.est[st.epAdmZ]?epAdmFiche(e.est[st.epAdmZ]):''}
   <div class="panel"><h2>Dépenses estimées par zone (${Object.keys(e.est).length})</h2>
-    <p class="small muted" style="margin:0 0 8px">Euros par mois, aujourd’hui. Cliquez sur une zone pour voir le détail, l’évolution dans le temps et remplacer une dépense par votre propre valeur. ${EP_ADM_T.map(([k,c,i,l])=>`<span class="pill ${c}">${i} ${l} · ${Object.values(e.est).filter(o=>epAdmTypes(o).includes(k)).length}</span>`).join(' ')}</p>
+    <p class="small muted" style="margin:0 0 8px">Euros par mois, aujourd’hui. Cliquez sur une zone pour voir le détail, l’évolution dans le temps et remplacer une dépense par votre propre valeur.</p>
+    <p class="small" style="margin:0 0 8px;display:flex;gap:6px;flex-wrap:wrap">${EP_ADM_T.map(([k,c,i,l])=>`<span class="pill ${c}" style="white-space:nowrap">${i} ${l} · ${Object.values(e.est).filter(o=>epAdmTypes(o).includes(k)).length}</span>`).join('')}</p>
     <div class="toolbar"><div class="field"><label for="epAdmQ">Rechercher</label><input type="search" id="epAdmQ" placeholder="Pays ou ville…" value="${esc(st.epAdmQ||'')}" autocomplete="off"></div>
       <div class="field"><label for="epAdmF">Afficher</label><select id="epAdmF">${[['','Toutes les zones'],['pb','À surveiller (⚠)'],['saisie','Avec une saisie admin']].map(([v,l])=>`<option value="${v}" ${(st.epAdmF||'')===v?'selected':''}>${l}</option>`).join('')}</select></div></div>
     <div id="epAdmTab">${epAdmTable()}</div></div>
