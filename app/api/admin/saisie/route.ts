@@ -45,7 +45,7 @@ export async function GET(req: Request) {
     // Saisies admin encore en place (la plus récente par donnée, clé et période), pour « Données collectées »
     const last = new Map<string, any>();
     for (const o of await (await getDb() as any).select().from(schema.valeursAdmin).orderBy(asc(schema.valeursAdmin.id))) last.set(`${o.donnee}|${o.cle}|${o.periode}`, o);
-    const liste = [...last.values()].filter((o) => o.valeur != null).map((o) => {
+    const liste = [...last.values()].filter((o) => o.valeur != null && !String(o.donnee).startsWith('ep-')).map((o) => {   // ep-* : dépenses de l'épargne (admin Épargne)
       const [t, mode] = String(o.donnee).split('-');
       return { t, mode: mode ?? null, z: o.cle, m: o.periode, v: Number(o.valeur), src: o.source };
     });

@@ -385,6 +385,7 @@ document.addEventListener('click',e=>{ const b=e.target.closest?.('[data-fiche-t
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.19.0', d:'', items:['Espace admin, module « Épargne en VI » : liste de toutes les zones avec leurs dépenses estimées par poste, fiche de chaque zone avec l’évolution des dépenses mois par mois', 'Espace admin : chaque dépense estimée peut être remplacée par une valeur saisie à la main (montant, mois, source), qui suit ensuite l’inflation et le change ; « Supprimer la saisie » remet l’estimation automatique', 'Simulateur et comparaison de l’épargne : les dépenses saisies par l’équipe du site sont signalées par ✎ avec leur source']},
   {v:'1.18.0', d:'', items:['Fiche pays : noms des pays écrits correctement (accents, « au Japon », « aux États-Unis ») ; un pays écrit de deux façons dans le Journal officiel n’a plus qu’une fiche','Liens vers la fiche du pays depuis la grille des indemnités, la comparaison entre pays, le pouvoir d’achat et les témoignages par pays','Partage d’une fiche pays (WhatsApp, LinkedIn…) : image d’aperçu propre au pays, avec son indemnité VIE du mois']},
   {v:'1.17.2', d:'', items:['Fiche pays : bouton « Voir les témoignages monde » dans tous les cas (le bouton vers les témoignages du pays reste réservé aux pays ayant au moins 5 réponses)']},
   {v:'1.17.1', d:'', items:['Fiche pays : bouton « Répondre au questionnaire » des témoignages raccourci (le texte débordait du bouton)']},
@@ -1216,7 +1217,7 @@ function adminHistory(){
   initHist();
   const hf=st.hf||{}, N=['30','100','300'].includes(hf.n)?hf.n:'30', HM=st.histMeta;   // HM : filtres appliqués par le serveur (vrai site)
   const ORIG={jo:'Import Journal officiel',bce:'Collecte BCE',frankfurter:'Collecte Frankfurter',statcan:'Statistique Canada',val:'Validation (communauté)',unval:'Dévalidation',man:'Saisie admin',rest:'Rétablissement',retrait:'Retrait de la saisie'};
-  const TL={geo:'Part géographique',fixe:'Part fixe',fx:'Taux de change',cpi:'Indice du coût de la vie'};
+  const TL={geo:'Part géographique',fixe:'Part fixe',fx:'Taux de change',cpi:'Indice du coût de la vie', ...Object.fromEntries(EP_CATS.map(([c,l])=>['ep-'+c,'Épargne · '+l]))};
   const zLab=(t,z)=>z==='TOUTES'?'Toutes les zones':t==='fx'?z:zoneLabel(z), uniq=a=>[...new Set(a)];
   const sel=(id,label,opts,v,all='Tous')=>`<div class="field"><label for="${id}">${label}</label><select id="${id}">${all?`<option value="">${all}</option>`:''}${opts.map(([val,lab])=>`<option value="${esc(val)}" ${v===val?'selected':''}>${esc(lab)}</option>`).join('')}</select></div>`;
   const chkOf=h=>h.chk||(h.nw==null?null:checkVal(h.t==='fixe'?'fixe':'geoEur',String(h.nw),h.m,true));
@@ -2077,8 +2078,14 @@ function epRow(Z){ const ms=cmpMonths(); for(let i=ms.length-1;i>=Math.max(0,ms.
 function epFx(dev){ if(dev==='EUR') return {fx:1,m:CURRENT_MONTH}; const a=H.fx[dev]; if(!a) return null;
   for(let i=H.months.length-1;i>=0;i--) if(H.months[i]<=CURRENT_MONTH&&a[i]!=null) return {fx:a[i],m:H.months[i]}; return null; }
 // Estimation de chaque zone, en euros d'aujourd'hui
+// Dépenses saisies par l'admin : {zone:{poste:{m,v,src,at}}} ; v = euros par mois valables au mois m, puis inflation et change
+st.epMan=st.epMan||{};
+function epManLoad(){ getJson(st.admin?'/api/admin/epargne':'/api/epargne').then(d=>{ const M={}; (d.saisies||[]).forEach(x=>((M[x.z]??={})[x.poste]={m:x.m,v:x.v,src:x.src,at:x.at})); st.epMan=M; render(); }).catch(()=>{}); }
+function epManSet(z,c,o){ const M={...st.epMan}; M[z]={...(M[z]||{})}; if(o) M[z][c]=o; else delete M[z][c]; if(!Object.keys(M[z]).length) delete M[z]; st.epMan=M; }
+function epManSave(z,c,o){ apiPost('/api/admin/epargne',o?{z,poste:c,m:o.m,v:o.v,src:o.src}:{z,poste:c,retirer:true}).then(r=>{ if(r.blocked) return blockNow(r.until);
+  if(!r.ok){ toast('Refusé : '+(r.error||'erreur')+'.'); return; } toast(o?'Dépense enregistrée.':'Saisie retirée : retour à l’estimation automatique.'); epManLoad(); }).catch(()=>toast('Pas de réponse du serveur.')); }
 function epEstimates(){
-  if(!EP||!H) return {}; const key=st.mode+'|'+CURRENT_MONTH; if(st.epEst&&st.epEst.key===key&&st.epEst.H===H&&st.epEst.EP===EP&&st.epEst.cmp===cmpData()) return st.epEst.v;
+  if(!EP||!H) return {}; const key=st.mode+'|'+CURRENT_MONTH; if(st.epEst&&st.epEst.key===key&&st.epEst.H===H&&st.epEst.EP===EP&&st.epEst.cmp===cmpData()&&st.epEst.man===st.epMan) return st.epEst.v;
   const zs=cmpData().zones, rows={}, geoPays={};
   zs.forEach(Z=>{ const r=epRow(Z); rows[Z.z]=r; if(r&&r.total!=null) (geoPays[Z.pays]??=[]).push(r.total); });
   const v={}, ms=cmpMonths();
@@ -2095,11 +2102,39 @@ function epEstimates(){
     // Villes d'un même pays : écart entre leurs indemnités officielles (totales), autour de la moyenne du pays
     const g=geoPays[Z.pays]||[], city=g.length>1?r.total/epMoy(g):1;
     const k=(roll??1)*city, e={}; EP_CATS.forEach(([c])=>e[c]=P.e[c]*k);
-    v[Z.z]={z:Z.z, pays:Z.pays, e, tot:EP_CATS.reduce((s,[c])=>s+e[c],0), an:P.an, prec:P.prec, voisin:P.voisin, roll, why, city, cm, dev,
+    // Postes saisis par l'admin : montant du mois saisi, mis à jour avec l'indice des prix et le change de la zone (sans écart entre villes)
+    const auto={...e}, man={}, fxOf=m=>dev==='EUR'?1:(H.fx[dev]?.[H.months.indexOf(m)]??null);
+    Object.entries(st.epMan?.[Z.z]||{}).forEach(([c,o])=>{ const b=cf(o.m), fb=fxOf(o.m);
+      let kk=null; if(b!=null&&cn!=null&&fb!=null&&fn){ kk=(cn/b)*(fb/fn.fx); if(!(kk>0.4&&kk<2.5)) kk=null; }
+      man[c]={...o, now:o.v*(kk??1), k:kk}; e[c]=man[c].now; });
+    v[Z.z]={z:Z.z, pays:Z.pays, e, auto, man, tot:EP_CATS.reduce((s,[c])=>s+e[c],0), an:P.an, prec:P.prec, voisin:P.voisin, roll, why, city, cm, dev,
       fx:fn?.fx??null, fxM:fn?.m, ind:r.total, geo:r.geo, m:r.m};
   });
-  st.epEst={key,v,H,EP,cmp:cmpData()}; return v;
+  st.epEst={key,v,H,EP,cmp:cmpData(),man:st.epMan}; return v;
 }
+// Dépenses d'une zone mois par mois (euros), par poste : estimation automatique, puis saisie admin à partir de son mois
+function epSerie(z){ const E=epEstimates()[z]; if(!E) return null; const P=EP.pays[E.pays], cf=cpiOfMonth(P.ipc||z), ms=cmpMonths(), an=String(P.an);
+  const fxm=m=>E.dev==='EUR'?1:(H.fx[E.dev]?.[H.months.indexOf(m)]??null);
+  const mAn=ms.filter(m=>m.startsWith(an+'-')), cb=epMoy(mAn.map(cf).filter(x=>x!=null)), fxa=epMoy(mAn.map(fxm).filter(x=>x!=null));
+  const debut=[an+'-01',...Object.values(E.man).map(o=>o.m)].sort()[0], list=ms.filter(m=>m>=debut), c={};
+  EP_CATS.forEach(([k])=>c[k]=list.map(m=>{ const o=E.man[k], x=cf(m), f=fxm(m); if(x==null||f==null) return null;
+    if(o&&m>=o.m){ const b=cf(o.m), fb=fxm(o.m); return b&&fb?o.v*(x/b)*(fb/f):null; }
+    return cb&&fxa?P.e[k]*E.city*(x/cb)*(fxa/f):null; }));
+  const tot=list.map((m,i)=>{ const a=EP_CATS.map(([k])=>c[k][i]); return a.some(x=>x==null)?null:a.reduce((s2,x)=>s2+x,0); });
+  return {ms:list,c,tot}; }
+// Courbes (SVG) : total en trait épais, un trait fin par poste
+function epLines(S,label){
+  const w=isMob()?360:680, h=isMob()?230:240, L=52, R=10, T=10, B=24, n=S.ms.length;
+  const all=[...S.tot,...EP_CATS.flatMap(([k])=>S.c[k])].filter(x=>x!=null), mx=Math.max(1,...all)*1.05;
+  const X=i=>L+(w-L-R)*(n>1?i/(n-1):0.5), Y=v=>T+(h-T-B)*(1-v/mx);
+  const path=a=>{ let d='', on=false; a.forEach((v,i)=>{ if(v==null){ on=false; return; } d+=(on?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)+' '; on=true; }); return d; };
+  const yt=[0,mx/2,mx/1.05], xt=S.ms.map((m,i)=>[m,i]).filter(([m])=>m.endsWith('-01'));
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(label)}">
+    ${yt.map(t=>`<line x1="${L}" x2="${w-R}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}" stroke="var(--line)"/><text x="${L-6}" y="${(Y(t)+4).toFixed(1)}" text-anchor="end">${ep0(t)}</text>`).join('')}
+    ${xt.map(([m,i])=>`<text x="${X(i).toFixed(1)}" y="${h-6}" text-anchor="middle">${m.slice(0,4)}</text>`).join('')}
+    ${EP_CATS.map(([k],j)=>`<path d="${path(S.c[k])}" fill="none" stroke="${EP_COL[j]}" stroke-width="1.6"/>`).join('')}
+    <path d="${path(S.tot)}" fill="none" stroke="currentColor" stroke-width="2.6"/>
+  </svg>`; }
 function epPrecTxt(E){
   const t=[];
   if(E.prec==='general') t.push(`Pour ce pays, la Banque mondiale ne publie pas les prix poste par poste : estimation à partir du niveau général des prix (${E.an}), répartie comme en France.`);
@@ -2155,7 +2190,7 @@ V.epargne=()=>{
     <div class="panel"><h2>Vos montants par mois</h2>
       <form id="epForm" class="epform" onsubmit="return false">
         ${field('epInd','Indemnité mensuelle',`${st.mode.toUpperCase()}${E?', '+mlabel(E.m):''}`,st.ep.ind,'€')}
-        ${EP_CATS.map(([c,l,h])=>field('ep_'+c,l,h,st.ep.dep[c],esc(dv))+(c==='log'?field('epAlloc','Aide au logement de l’entreprise','montant pris en charge par mois, 0 si aucune',st.ep.alloc,esc(dv)):'')).join('')}
+        ${EP_CATS.map(([c,l,h])=>field('ep_'+c,l,h,st.ep.dep[c],esc(dv))+(E?.man?.[c]?`<p class="small muted" style="margin:-4px 0 4px">✎ Valeur saisie par l’équipe du site (${mlabel(E.man[c].m)}, mise à jour avec l’inflation) · source : ${esc(E.man[c].src)}</p>`:'')+(c==='log'?field('epAlloc','Aide au logement de l’entreprise','montant pris en charge par mois, 0 si aucune',st.ep.alloc,esc(dv)):'')).join('')}
         <div class="field"><label for="epDur">Durée du VI</label><select id="epDur">${[6,9,12,15,18,24].map(n=>`<option value="${n}" ${n===st.ep.dur?'selected':''}>${n} mois</option>`).join('')}</select></div>
         <div><button type="button" class="btn ghost" id="epReset">Remettre les estimations</button></div>
       </form>
@@ -2246,7 +2281,9 @@ function epTable(){
   const all=epRows().sort((a,b)=>{ const x=f(a), y=f(b); if(x==null||y==null) return (x==null)-(y==null);
     const d=typeof x==='string'?x.localeCompare(y,'fr'):x-y; return so.asc?d:-d; });
   const rows=all.map((o,i)=>({...o,rang:i+1})).filter(o=>!q||o.z.includes(q)||o.pays.includes(q));
-  const ic=o=>{ const w=epWarns(o);
+  const ic=o=>{ const w=epWarns(o), mk=Object.keys(o.man||{}).length?` <span class="eptip" tabindex="0" role="img" data-tip="${esc('Valeur saisie par l’équipe du site pour : '+EP_CATS.filter(([c])=>o.man[c]).map(([c,l])=>l.toLowerCase()).join(', ')+'.')}" aria-label="Valeur saisie par l’équipe du site">✎</span>`:'';
+    return mk+ic0(o,w); };
+  const ic0=(o,w)=>{
     if(w.length){ const t='Estimation moins précise : '+w.join(' ; ')+'.'; return ` <span class="eptip" tabindex="0" role="img" aria-label="${esc(t)}" data-tip="${esc(t)}">⚠</span>`; }
     return o.prec==='general'?' <span class="eptip" tabindex="0" role="img" data-tip="Niveau général des prix du pays (pas de détail par poste)." aria-label="Niveau général des prix du pays (pas de détail par poste)">≈</span>':''; };
   const th=([k,l])=>{ const on=k===so.k; return `<th class="${k==='zone'?'':'r'}" aria-sort="${on?(so.asc?'ascending':'descending'):'none'}"><button type="button" class="linkbtn epsort" data-epsort="${k}" title="Trier selon cette colonne">${l}${on?(so.asc?' ▲':' ▼'):''}</button></th>`; };
@@ -2312,6 +2349,8 @@ V['epargne-methodo']=()=>{
     <li><strong>Mise à jour à aujourd’hui</strong> : chaque montant suit ensuite l’inflation de la zone (le même indice des prix que le module Pouvoir d’achat) et l’évolution du taux de change de sa monnaie face à l’euro depuis l’année du relevé.</li>
     <li><strong>Villes d’un même pays</strong> : les relevés sont des moyennes nationales. Quand un pays a plusieurs zones (Toronto et Montréal, New York et le reste des États-Unis…), l’écart entre leurs indemnités officielles, fixé par l’État selon le coût de la vie sur place, est appliqué autour de la moyenne du pays.</li>
   </ol></div>
+  <div class="panel"><h2>Valeurs saisies par l’équipe du site</h2>
+    <p>Quand l’équipe du site dispose d’une source plus précise pour une zone (annonces de location, relevés de prix locaux…), elle peut remplacer l’estimation d’un poste par ce montant. Il est valable pour le mois indiqué, puis suit l’indice des prix et le taux de change de la zone. Ces postes sont signalés par ✎ dans le simulateur et la comparaison, avec leur source.</p></div>
   <div class="panel"><h2>Logement pris en charge par l’entreprise</h2>
     <p>Quand l’organisme d’accueil prend en charge tout ou partie du logement, l’indemnité géographique est réduite de 20 % (la part fixe ne change pas). Dans le simulateur, indiquez le montant de l’aide au logement : il est déduit de vos dépenses et la réduction de 20 % est appliquée ; le résultat indique si l’aide vous fait gagner ou perdre de l’argent. Dans la comparaison entre pays, la case « logement pris en charge à 100 % » retire le loyer et les charges estimés de chaque zone et applique la même réduction.</p></div>
   <div class="panel"><h2>Pays sans relevé détaillé</h2><ul>
@@ -2772,8 +2811,48 @@ document.addEventListener('input',e=>{ if(e.target.id==='tfQuartier') temQFiltre
 /* ---------- Espace admin : témoignages à relire, réponses reçues, quartiers ---------- */
 /* ---------- Administration · Épargne en VI (contrôle, lecture seule) ---------- */
 // Types de problème (admin) : non mise à jour (rouge), pays voisin (orange), indice des prix particulier (gris)
-const EP_ADM_T=[['maj','bad','⏸','Non mise à jour'],['voisin','mid','↔','Pays voisin'],['indice','','📉','Indice des prix particulier']];
-function epAdmTypes(o){ const t=[]; if(o.why) t.push('maj'); if(o.prec==='repli') t.push('voisin'); if(cpiWarnings(EP.pays[o.pays]?.ipc||o.z).length) t.push('indice'); return t; }
+const EP_ADM_T=[['maj','bad','⏸','Non mise à jour'],['voisin','mid','↔','Pays voisin'],['indice','','📉','Indice des prix particulier'],['saisie','ok','✎','Saisie admin']];
+function epAdmTypes(o){ const t=[]; if(o.why) t.push('maj'); if(o.prec==='repli') t.push('voisin'); if(cpiWarnings(EP.pays[o.pays]?.ipc||o.z).length) t.push('indice'); if(o.man&&Object.keys(o.man).length) t.push('saisie'); return t; }
+// Tableau admin : toutes les zones, regroupées par pays (pays à problème en tête), filtrées
+function epAdmTable(){ const est=Object.values(epEstimates()), q=(st.epAdmQ||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase(), f=st.epAdmF||'';
+  const rk=o=>{ const t=epAdmTypes(o); return (t.includes('maj')?4:0)+(t.includes('voisin')?2:0)+(t.includes('indice')?1:0); };
+  const keep=o=>(!q||o.z.includes(q)||o.pays.includes(q))&&(!f||(f==='pb'?epWarns(o).length>0:epAdmTypes(o).includes('saisie')));
+  const gp={}; est.filter(keep).forEach(o=>(gp[o.pays]??=[]).push(o));
+  const grp=Object.entries(gp).map(([p,l])=>({p,l:l.sort((a,b)=>rk(b)-rk(a)||a.z.localeCompare(b.z)),r:Math.max(...l.map(rk))})).sort((a,b)=>b.r-a.r||a.p.localeCompare(b.p));
+  if(!grp.length) return '<p class="small muted" style="margin:0">Aucune zone ne correspond.</p>';
+  const cell=(o,c)=>`<td class="r num"${o.man[c]?' style="font-weight:700;color:var(--up)" data-tip="Saisie admin"':''}>${ep0(o.e[c])}</td>`;
+  return `<div class="tscroll"><table class="list"><thead><tr><th>Zone</th><th>Problème</th><th class="r">Total</th>${EP_CATS.map(([c,l])=>`<th class="r">${esc(l.split(' ')[0])}</th>`).join('')}</tr></thead><tbody>
+  ${grp.map(g=>(g.l.length>1?`<tr><td colspan="${3+EP_CATS.length}" style="background:rgba(127,127,127,.12);font-weight:700">${esc(titleCase(g.p))} <span class="muted small">· ${g.l.length} zones</span></td></tr>`:'')+g.l.map(o=>{ const ty=epAdmTypes(o);
+    return `<tr style="border-left:4px solid var(--${ty.includes('maj')?'down':ty.includes('voisin')?'warn':'line'})"><td${g.l.length>1?' style="padding-left:22px"':''}><button type="button" class="linkbtn" data-epadm="${esc(o.z)}">${esc(zoneLabel(o.z))}</button></td>
+      <td><span style="display:flex;gap:4px;flex-wrap:wrap">${EP_ADM_T.filter(t=>ty.includes(t[0])).map(([k,c,i,l])=>`<span class="pill ${c}" style="white-space:nowrap">${i} ${l}</span>`).join('')}</span></td>
+      <td class="r num"><strong>${ep0(o.tot)} €</strong></td>${EP_CATS.map(([c])=>cell(o,c)).join('')}</tr>`; }).join('')).join('')}</tbody></table></div>`; }
+// Fiche d'une zone : dépenses par poste (automatique / saisie / aujourd'hui), évolution, saisie
+function epAdmFiche(E){ const S=epSerie(E.z), dv=E.dev, P=EP.pays[E.pays], loc=dv!=='EUR';
+  const quand=iso=>{ const m=MTLF.format(new Date(iso)); return `${dfr(m.slice(0,10))} ${m.slice(11,16)}`; };
+  const w=epWarns(E), pc=k=>E.man[k];
+  return `<div class="panel" id="epAdmFiche"><div class="toolbar" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0">${esc(zoneLabel(E.z))}</h2>
+    <p class="small muted" style="margin:2px 0 0">Pays : ${esc(titleCase(E.pays))} · relevé de prix ${E.an} (${E.prec==='poste'?'par poste':E.prec==='general'?'niveau général':'pays voisin'})${E.city!==1?` · écart de la ville : ×${fmt(E.city,2)}`:''} · indice : ${esc(cpiCity(P.ipc||E.z))}${loc&&E.fx?` · 1 € = ${fmt(E.fx,E.fx>=100?2:4)} ${esc(dv)} (${mlabel(E.fxM)})`:''}</p>
+    ${w.length?`<p class="small" style="margin:4px 0 0">⚠ ${w.map(esc).join(' ; ')}</p>`:''}</div><button type="button" class="btn ghost" id="epAdmClose">Fermer</button></div>
+    <div class="tscroll"><table class="list"><thead><tr><th>Poste</th><th class="r">Automatique</th><th>Saisie admin</th><th class="r">Aujourd’hui</th><th></th></tr></thead><tbody>
+    ${EP_CATS.map(([k,l],j)=>{ const o=pc(k); return `<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${EP_COL[j]};margin-right:6px"></span>${esc(l)}</td>
+      <td class="r num${o?' muted':''}">${ep0(E.auto[k])} €</td>
+      <td class="small">${o?`<strong>${fmt(o.v,2)} €</strong> en ${mlabel(o.m)}${o.k==null?' <span class="down">(non mise à jour : indice ou change manquant)</span>':''}<br><span class="muted">source : ${esc(o.src)}${o.at?` · ${quand(o.at)}`:''}</span>`:'<span class="muted">—</span>'}</td>
+      <td class="r num"><strong>${ep0(E.e[k])} €</strong></td>
+      <td><span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn ghost" data-epedit="${k}">${o?'Modifier':'Remplacer'}</button>${o?`<button type="button" class="btn ghost" data-epdel="${k}">Supprimer la saisie</button>`:''}</span></td></tr>`; }).join('')}
+    <tr><td><strong>Total</strong></td><td class="r num muted">${ep0(EP_CATS.reduce((a,[k])=>a+E.auto[k],0))} €</td><td></td><td class="r num"><strong>${ep0(E.tot)} €</strong></td><td></td></tr></tbody></table></div>
+    <h3 style="margin:12px 0 4px">Évolution des dépenses estimées (euros par mois)</h3>
+    ${S&&S.tot.some(x=>x!=null)?epLines(S,'Évolution des dépenses estimées de '+zoneLabel(E.z)):'<p class="small muted">Pas assez de données (indice des prix ou taux de change) pour tracer l’évolution.</p>'}
+    <p class="small" style="margin:0;display:flex;gap:10px;flex-wrap:wrap"><span><strong>━ Total</strong></span>${EP_CATS.map(([k,l],j)=>`<span><span style="color:${EP_COL[j]}">━</span> ${esc(l)}</span>`).join('')}</p>
+    <h3 style="margin:14px 0 4px">Remplacer une dépense</h3>
+    <p class="small muted" style="margin:0 0 6px">Votre montant remplace l’estimation automatique de ce poste pour cette zone. Il est valable pour le mois indiqué puis suit l’indice des prix et le taux de change de la zone. « Supprimer la saisie » remet l’estimation automatique.</p>
+    <form class="epform" id="epAdmForm" onsubmit="return false">
+      <div class="field"><label for="epAdmP">Poste</label><select id="epAdmP">${EP_CATS.map(([k,l])=>`<option value="${k}" ${st.epAdmP===k?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
+      <div class="field"><label for="epAdmV">Montant par mois</label><div class="epin"><input type="text" inputmode="decimal" id="epAdmV" autocomplete="off" value="${esc(st.epAdmV||'')}">
+        <select id="epAdmD" aria-label="Devise du montant"><option value="EUR">€</option>${loc?`<option value="${esc(dv)}">${esc(dv)}</option>`:''}</select></div></div>
+      <div class="field"><label for="epAdmM">Mois où ce montant est valable</label><input type="month" id="epAdmM" max="${CURRENT_MONTH}" value="${esc(st.epAdmM||CURRENT_MONTH)}"></div>
+      <div class="field"><label for="epAdmS">Source (obligatoire)</label><input type="text" id="epAdmS" maxlength="300" placeholder="ex. moyenne des annonces de location, juin 2026" autocomplete="off"></div>
+      <div><button type="button" class="btn" id="epAdmSave">Enregistrer</button></div>
+    </form></div>`; }
 function epAdmEtat(){ if(!EP||!H) return null;
   const est=epEstimates(), cur=cmpData().zones.filter(Z=>epRow(Z)), sans=cur.filter(Z=>!est[Z.z]);
   const warn=Object.values(est).map(o=>({o,w:epWarns(o)})).filter(x=>x.w.length);
@@ -2801,11 +2880,12 @@ V['admin-epargne']=()=>{
     <button class="btn ghost" type="button" data-imp="eco">Mettre à jour taux de change et coût de la vie</button>
     ${e.nWhy?`<p class="small" style="margin:8px 0 0">Raisons des estimations non mises à jour : ${Object.entries(e.warn.filter(x=>x.o.why).reduce((a,x)=>(a[x.o.why]=(a[x.o.why]||0)+1,a),{})).sort((a,b)=>b[1]-a[1]).map(([w,n])=>`${esc(w)} (${n})`).join(' ; ')}. Seules les raisons « indice » ou « taux de change indisponible » peuvent se corriger par un import ; les autres viennent des sources elles-mêmes.</p>`:''}</div>
   <div class="panel"><h2>Zones sans estimation</h2>${e.sans.length?`<p class="small" style="margin:0 0 6px">Ces zones ont une indemnité mais aucun pays correspondant dans les estimations : elles n’apparaissent ni dans le simulateur ni dans la comparaison. Relancer le calcul des estimations après avoir ajouté le pays.</p><ul>${e.sans.map(Z=>`<li>${esc(zoneLabel(Z.z))} <span class="muted small">(pays : ${esc(titleCase(Z.pays))})</span></li>`).join('')}</ul>`:'<p class="small muted" style="margin:0">✓ Aucune : toutes les zones en vigueur ont une estimation.</p>'}</div>
-  <div class="panel"><h2>Estimations à surveiller (${warn.length})</h2>
-    <p class="small muted" style="margin:0 0 6px">Si le nombre d’estimations non mises à jour augmente, relancer le calcul des estimations avec des sources plus récentes.</p>
-    <p class="small" style="margin:0 0 8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">Légende : ${EP_ADM_T.map(([k,c,i,l])=>`<span class="pill ${c}">${i} ${l} · ${warn.filter(x=>epAdmTypes(x.o).includes(k)).length}</span>`).join('')}</p>
-    <div class="tscroll"><table class="list"><thead><tr><th>Zone</th><th>Problème</th><th class="r">Dépenses estimées</th><th>Détail</th></tr></thead><tbody>
-    ${grp.map(g=>(g.l.length>1?`<tr><td colspan="4" style="background:var(--surface-2,rgba(127,127,127,.12));font-weight:700">${esc(titleCase(g.p))} <span class="muted small">· ${g.l.length} zones</span></td></tr>`:'')+g.l.map(({o,w})=>{ const ty=epAdmTypes(o); return `<tr style="border-left:4px solid var(--${ty.includes('maj')?'down':ty.includes('voisin')?'warn':'line'})"><td${g.l.length>1?' style="padding-left:22px"':''}><strong>${esc(zoneLabel(o.z))}</strong></td><td><span style="display:flex;gap:4px;flex-wrap:wrap">${EP_ADM_T.filter(t=>ty.includes(t[0])).map(([k,c,i,l])=>`<span class="pill ${c}" style="white-space:nowrap">${i} ${l}</span>`).join('')}</span></td><td class="r num">${fmt(o.tot,0)} €</td><td class="small muted">${w.map(esc).join(' ; ')}</td></tr>`; }).join('')).join('')}</tbody></table></div></div>
+  ${st.epAdmZ&&e.est[st.epAdmZ]?epAdmFiche(e.est[st.epAdmZ]):''}
+  <div class="panel"><h2>Dépenses estimées par zone (${Object.keys(e.est).length})</h2>
+    <p class="small muted" style="margin:0 0 8px">Euros par mois, aujourd’hui. Cliquez sur une zone pour voir le détail, l’évolution dans le temps et remplacer une dépense par votre propre valeur. ${EP_ADM_T.map(([k,c,i,l])=>`<span class="pill ${c}">${i} ${l} · ${Object.values(e.est).filter(o=>epAdmTypes(o).includes(k)).length}</span>`).join(' ')}</p>
+    <div class="toolbar"><div class="field"><label for="epAdmQ">Rechercher</label><input type="search" id="epAdmQ" placeholder="Pays ou ville…" value="${esc(st.epAdmQ||'')}" autocomplete="off"></div>
+      <div class="field"><label for="epAdmF">Afficher</label><select id="epAdmF">${[['','Toutes les zones'],['pb','À surveiller (⚠)'],['saisie','Avec une saisie admin']].map(([v,l])=>`<option value="${v}" ${(st.epAdmF||'')===v?'selected':''}>${l}</option>`).join('')}</select></div></div>
+    <div id="epAdmTab">${epAdmTable()}</div></div>
   <div class="panel"><h2>Fraîcheur des sources</h2><ul class="small" style="margin:0">
     <li>Prix par pays : Banque mondiale, programme de comparaison internationale, relevé de <strong>${EP.annee}</strong> (repli : relevé de 2017 ou niveau général des prix).</li>
     <li>Base France : INSEE, enquête Budget de famille 2017 (moins de 25 ans), portée en ${EP.annee} avec l’indice des prix Eurostat.</li>
@@ -2896,6 +2976,26 @@ function tipHide(){ const b=document.getElementById('tipbox'); if(b) b.hidden=tr
 document.addEventListener('mouseover',e=>{ const t=e.target.closest?.('[data-tip]'); t?tipShow(t):tipHide(); });
 document.addEventListener('focusin',e=>{ const t=e.target.closest?.('[data-tip]'); t?tipShow(t):tipHide(); });
 document.addEventListener('scroll',tipHide,true);
+document.addEventListener('click',e=>{ const t=e.target;
+  const z=t.closest('[data-epadm]'); if(z){ st.epAdmZ=z.dataset.epadm; st.epAdmP='log'; st.epAdmV=''; st.epAdmM=CURRENT_MONTH; render(); $('#epAdmFiche')?.scrollIntoView({block:'start'}); return; }
+  if(t.closest('#epAdmClose')){ st.epAdmZ=null; render(); return; }
+  const ed=t.closest('[data-epedit]'); if(ed){ const o=st.epMan?.[st.epAdmZ]?.[ed.dataset.epedit]; st.epAdmP=ed.dataset.epedit; st.epAdmV=o?String(o.v).replace('.',','):''; st.epAdmM=o?.m||CURRENT_MONTH; render();
+    const f=$('#epAdmForm'); f?.scrollIntoView({block:'center'}); if(o) $('#epAdmS').value=o.src; $('#epAdmV')?.focus(); return; }
+  const dl=t.closest('[data-epdel]'); if(dl){ const l=EP_CATS.find(([k])=>k===dl.dataset.epdel)[1];
+    if(confirm(`Supprimer la saisie « ${l} » de ${zoneLabel(st.epAdmZ)} ? L’estimation automatique reprendra sa place.`)) epManSave(st.epAdmZ,dl.dataset.epdel,null); return; }
+  if(t.closest('#epAdmSave')){ const E=epEstimates()[st.epAdmZ]; if(!E) return;
+    const c=$('#epAdmP').value, raw=$('#epAdmV').value.trim(), d=$('#epAdmD').value, m=$('#epAdmM').value, src=$('#epAdmS').value.trim();
+    const n=parseFloat(raw.replace(/[\s\u00a0\u202f€]/g,'').replace(',','.'));
+    if(!raw||!isFinite(n)||n<0) return toast('Indiquez un montant positif.');
+    if(!/^\d{4}-\d\d$/.test(m)||m>CURRENT_MONTH) return toast('Indiquez un mois passé ou le mois en cours.');
+    if(!src) return toast('Indiquez la source du montant.');
+    let v=n; if(d!=='EUR'){ const fx=H.fx[d]?.[H.months.indexOf(m)]; if(!fx) return toast(`Pas de taux de change ${d} pour ${mlabel(m)} : saisissez le montant en euros.`); v=n/fx; }
+    v=Math.round(v*100)/100; if(v>50000) return toast('Montant trop élevé (50 000 € par mois au plus).');
+    st.epAdmP=c; st.epAdmV=''; st.epAdmM=m;
+    epManSave(st.epAdmZ,c,{m,v,src:d!=='EUR'?`${src} (saisi : ${fmt(n,2)} ${d})`:src}); return; }
+});
+document.addEventListener('input',e=>{ if(e.target.id==='epAdmQ'){ st.epAdmQ=e.target.value; const b=$('#epAdmTab'); if(b) b.innerHTML=epAdmTable(); } });
+document.addEventListener('change',e=>{ if(e.target.id==='epAdmF'){ st.epAdmF=e.target.value; const b=$('#epAdmTab'); if(b) b.innerHTML=epAdmTable(); } });
 window.addEventListener('hashchange',()=>{normaliserAdresse();st.drawer=null;window.scrollTo(0,0);render();});
 window.addEventListener('popstate',()=>{st.drawer=null;render();});
 document.addEventListener('click',e=>{
@@ -3004,7 +3104,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='login'){ apiPost('/api/admin/login',{email:$('#aemail').value,password:$('#apass').value}).then(async r=>{
       if(r.blocked) return blockNow(r.until);
       if(!r.ok){ toast(/réseau/.test(r.error||'')?r.error:'Email ou mot de passe incorrect.'); return; }
-      await loadAdmin(); render(); }); return; }
+      await loadAdmin(); render(); epManLoad(); }); return; }
   if(e.target.id==='manual'){ const raw=$('#mval').value.trim(); if(!raw){ toast('Indiquez une valeur.'); return; }
     const mf=st.mf, src=$('#msrc').value.trim()||'saisie admin';
     apiPost('/api/admin/saisie',{t:mf.t,z:mKey(mf),m:mf.m,mode:st.mode,raw,src}).then(async r=>{
@@ -3046,7 +3146,7 @@ async function loadAdmin(){ const s=await getJson('/api/admin/session'); if(s.bl
 // Historique : le serveur applique les filtres et ne renvoie que les lignes affichées (30, 100 ou 300)
 function journalUrl(){ const d=(typeof apiFilters==='function'?apiFilters().days:null)||'7'; return '/api/admin/journal?jours='+(['7','30','160'].includes(d)?d:'7'); }
 function histUrl(){ const f=st.hf||{}, p=new URLSearchParams(); if(f.t) p.set('t',f.t); if(f.z) p.set('z',f.z); if(f.o) p.set('o',f.o); if(f.c) p.set('c',f.c); if(f.du) p.set('du',f.du); if(f.au) p.set('au',f.au); p.set('n',['30','100','300'].includes(f.n)?f.n:'30'); return '/api/admin/historique?'+p; }
-async function reloadAll(){ const [j,h]=await Promise.all([getJson('/api/data?v='+Date.now()),getJson('/api/histo?v='+Date.now())]); applyData(j,h); await loadPropositions().catch(()=>{}); await loadAdmin(); render(); }
+async function reloadAll(){ const [j,h]=await Promise.all([getJson('/api/data?v='+Date.now()),getJson('/api/histo?v='+Date.now())]); applyData(j,h); await loadPropositions().catch(()=>{}); await loadAdmin(); render(); epManLoad(); }
 Promise.all([getJson('/api/data'), getJson('/api/histo')])
-  .then(async ([j,h])=>{ applyData(j,h); initProposals(); await loadPropositions().catch(()=>{}); await loadAdmin().catch(()=>{}); render(); })
+  .then(async ([j,h])=>{ applyData(j,h); initProposals(); await loadPropositions().catch(()=>{}); await loadAdmin().catch(()=>{}); render(); epManLoad(); })
   .catch(e=>{ if(e&&e.blocked) return blockNow(e.blocked.until); console.error(e); $('#app').innerHTML='<p>Impossible de charger les données. Réessayez dans un instant.</p>'; });

@@ -2,6 +2,11 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.19.0
+- Espace admin, module « Épargne en VI » : liste de toutes les zones avec leurs dépenses estimées par poste, fiche de chaque zone avec l’évolution des dépenses mois par mois
+- Espace admin : chaque dépense estimée peut être remplacée par une valeur saisie à la main (montant, mois, source), qui suit ensuite l’inflation et le change ; « Supprimer la saisie » remet l’estimation automatique
+- Simulateur et comparaison de l’épargne : les dépenses saisies par l’équipe du site sont signalées par ✎ avec leur source
+
 ### Version 1.18.0
 - Fiche pays : noms des pays écrits correctement (accents, « au Japon », « aux États-Unis ») ; un pays écrit de deux façons dans le Journal officiel n’a plus qu’une fiche
 - Liens vers la fiche du pays depuis la grille des indemnités, la comparaison entre pays, le pouvoir d’achat et les témoignages par pays
