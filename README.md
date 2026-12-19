@@ -333,6 +333,10 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.17.0
+- Nouveau module « Fiche pays » sur la page d’accueil : une page par pays (ex. /indemnite-vie/japon) avec l’indemnité VIE et VIA de chaque ville, son évolution depuis 2014, le montant en monnaie locale et le pouvoir d’achat, l’épargne possible et les témoignages de volontaires
+- Espace admin, « Partage liens » : lien marqué de la fiche de n’importe quel pays
+
 ### Version 1.16.0
 - Espace admin : nouveau module global « Partage liens » — liens de toutes les pages avec un marqueur selon l’endroit du partage (WhatsApp, LinkedIn, Facebook, forum, école…), bouton Copier et message prêt à partager ; les visites arrivées par ces liens apparaissent dans Statistiques → Sources des visiteurs
 
@@ -346,9 +350,6 @@ Deux branches seulement :
 - Espace admin, Statistiques : nouveau bloc « Sources des visiteurs » — accès direct ou lien collé (WhatsApp, e-mail…), moteurs de recherche, réseaux sociaux, assistants IA, autres sites — avec les principaux sites d’origine et les étiquettes utm_source des liens ; robots jamais comptés
 - Mesure d’audience : seul le nom du site d’où vient le visiteur est noté, jamais l’adresse de la page ni ses recherches
 - Référencement : plan du site avec une date de mise à jour stable, adresse canonique complète et fil d’Ariane pour les moteurs de recherche
-
-### Version 1.14.10
-- Questionnaire Témoignages : un VI de 24 mois dont le mois de fin est le même que le mois de début (août 2025 → août 2027, par exemple) est de nouveau accepté
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

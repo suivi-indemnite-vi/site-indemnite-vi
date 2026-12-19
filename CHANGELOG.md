@@ -2,6 +2,10 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.17.0
+- Nouveau module « Fiche pays » sur la page d’accueil : une page par pays (ex. /indemnite-vie/japon) avec l’indemnité VIE et VIA de chaque ville, son évolution depuis 2014, le montant en monnaie locale et le pouvoir d’achat, l’épargne possible et les témoignages de volontaires
+- Espace admin, « Partage liens » : lien marqué de la fiche de n’importe quel pays
+
 ### Version 1.16.0
 - Espace admin : nouveau module global « Partage liens » — liens de toutes les pages avec un marqueur selon l’endroit du partage (WhatsApp, LinkedIn, Facebook, forum, école…), bouton Copier et message prêt à partager ; les visites arrivées par ces liens apparaissent dans Statistiques → Sources des visiteurs
 

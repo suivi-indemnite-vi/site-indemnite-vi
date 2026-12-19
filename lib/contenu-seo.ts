@@ -1,5 +1,6 @@
 import { buildExports } from '@/lib/export';
 import { PAGES, titrePage, type Page } from '@/lib/pages';
+import { fichesPays, ficheParSlug, type Fiche } from '@/lib/fiches';
 
 /**
  * Contenu écrit par le serveur dans chaque page, lisible par les moteurs de recherche (et sans JavaScript).
@@ -60,6 +61,28 @@ function faqCommune(m: Donnees | null): QR[] {
   ];
 }
 
+
+/** Fiche pays : montants de chaque zone, évolution depuis 2014, questions fréquentes propres au pays */
+function corpsFiche(f: Fiche): { html: string; faq: QR[] } {
+  const zs = f.zones.filter(z => z.vie), plus = zs.length > 1, q = zs[0]?.vie?.q;
+  const quand = q ? ` au 1er ${moisTxt(q)}` : '';
+  const tab = `<table><caption>${esc(`Indemnité mensuelle VIE et VIA, ${f.nom}${quand}`)}</caption><thead><tr><th>Zone</th><th>Part fixe</th><th>Part géographique VIE</th><th>Indemnité VIE</th><th>Indemnité VIA</th></tr></thead><tbody>${
+    f.zones.map(z => `<tr><td>${esc(z.label)}</td><td>${z.vie ? eur(z.vie.fixe) : '—'}</td><td>${z.vie ? eur(z.vie.geo) : '—'}</td><td>${z.vie ? eur(z.vie.total) : '—'}</td><td>${z.via ? eur(z.via.total) : '—'}</td></tr>`).join('')}</tbody></table>`;
+  const cols = zs.slice(0, 4), ans = [...new Set(cols.flatMap(z => z.annees.map(a => a.annee)))].sort().reverse();
+  const evo = ans.length ? `<h2>${esc(`Évolution de l’indemnité VIE depuis ${ans.at(-1)}, ${f.nom}`)}</h2><table><thead><tr><th>Janvier</th>${cols.map(z => `<th>${esc(z.label)}</th>`).join('')}</tr></thead><tbody>${
+    ans.map(a => `<tr><td>${a}</td>${cols.map(z => { const v = z.annees.find(x => x.annee === a); return `<td>${v ? eur(v.total) : '—'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>` : '';
+  const montants = zs.map(z => `${z.label} : ${eur(z.vie!.total)}`).join(' ; ');
+  const faq: QR[] = [];
+  if (zs.length) faq.push([`${f.nom} : combien gagne un VIE par mois ?`, `${quand ? 'Au' + quand.slice(3) : 'Actuellement'}, l’indemnité mensuelle d’un VIE ${plus ? 'dépend de la zone (' + montants + ')' : 'est de ' + eur(zs[0].vie!.total)}, part fixe de ${eur(zs[0].vie!.fixe)} comprise (montants fixés par arrêté au Journal officiel).`]);
+  const diff = f.zones.filter(z => z.vie && z.via && Math.abs(z.vie.total - z.via.total) > 0.005);
+  if (zs.length) faq.push([`${f.nom} : l’indemnité VIA est-elle la même que l’indemnité VIE ?`, diff.length ? `Non, pas partout : ${diff.map(z => `${z.label} : ${eur(z.via!.total)} en VIA contre ${eur(z.vie!.total)} en VIE`).join(' ; ')}.` : 'Oui : les montants VIA sont actuellement identiques aux montants VIE dans ce pays.']);
+  const z0 = zs[0], a0 = z0?.annees[0], a1 = z0?.annees.at(-1);
+  if (a0 && a1 && a0.annee !== a1.annee) faq.push([`${f.nom} : comment l’indemnité VIE a-t-elle évolué ?`, `${plus ? z0.label + ' : l' : 'L'}’indemnité VIE est passée de ${eur(a0.total)} en janvier ${a0.annee} à ${eur(a1.total)} en janvier ${a1.annee} (${((a1.total / a0.total - 1) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %). Le pouvoir d’achat dépend aussi du taux de change et de l’inflation sur place.`]);
+  return { faq, html: p(COMPOSITION) + `<h2>${esc(`Indemnité VIE et VIA${plus ? ' par zone' : ''}, ${f.nom}`)}</h2>` + tab + evo
+    + `<h2>Sur place</h2>` + p(`Pour savoir ce que vaut cette indemnité dans le pays : ${lien('remuneration', 'pouvoir d’achat en monnaie locale')}, ${lien('epargne', 'simulateur d’épargne')} et ${lien('temoignages-pays', 'témoignages de volontaires par pays')}.`)
+    + faqHtml(faq) + p(`<a href="/indemnite-vie">Toutes les fiches pays</a>`) };
+}
+
 /** Textes propres à chaque page (après le titre et la description) ; renvoie aussi la FAQ de la page */
 async function corps(page: Page): Promise<{ html: string; faq: QR[] }> {
   const m = await montants().catch(() => null);
@@ -67,6 +90,16 @@ async function corps(page: Page): Promise<{ html: string; faq: QR[] }> {
   const maj = m?.maj ? p(`<small>Données mises à jour le ${jourTxt(m.maj)}.</small>`) : '';
   const base = p(COMPOSITION);
   switch (page.vue) {
+    case 'fiche': {
+      const f = page.pays ? await ficheParSlug(page.pays) : null;
+      return f ? corpsFiche(f) : { html: '', faq: [] };
+    }
+    case 'fiches': {
+      const l = await fichesPays().catch(() => [] as Fiche[]);
+      return { faq: [], html: base + maj + `<h2>Fiche de chaque pays</h2><ul>${l.map(f => { const t = f.zones.map(z => z.vie?.total).filter((x): x is number => x != null);
+        const mn = Math.min(...t), mx = Math.max(...t);
+        return `<li><a href="/indemnite-vie/${f.slug}">${esc(`Indemnité VIE ${f.nom}`)}</a>${t.length ? ` : ${mn === mx ? eur(mn) : `${eur(mn)} à ${eur(mx)}`} par mois` : ''}</li>`; }).join('')}</ul>` };
+    }
     case 'accueil': {
       if (!m) return { html: base, faq: [] };
       const { tri } = reperes(m), faq = faqCommune(m);

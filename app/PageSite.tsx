@@ -47,9 +47,9 @@ export default async function PageSite({ page }: { page: Page }) {
   const jsonLd: object[] = [{ '@context': 'https://schema.org', '@type': 'WebSite', name: site.nom, url: base() + '/', description: site.description, inLanguage: 'fr' }];
   // Fil d'Ariane (accueil › page) : aide Google à présenter l'adresse de la page dans ses résultats
   const f = faqJsonLd(faq); if (f) jsonLd.push(f);   // questions-réponses visibles dans la page
-  if (page.chemin !== '/') jsonLd.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
-    { '@type': 'ListItem', position: 1, name: site.nom, item: base() + '/' },
-    { '@type': 'ListItem', position: 2, name: titrePage(page), item: base() + page.chemin }] });
+  const niveaux = [{ name: site.nom, item: base() + '/' }, ...(page.vue === 'fiche' ? [{ name: 'Fiche pays', item: base() + '/indemnite-vie' }] : []), { name: titrePage(page), item: base() + page.chemin }];
+  if (page.chemin !== '/') jsonLd.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: niveaux.map((n, i) => ({ '@type': 'ListItem', position: i + 1, ...n })) });
   const html = shell.replace('<main class="wrap" id="app"></main>', `<main class="wrap" id="app">${apercuSeo}</main>`).replace('__VERSION__', version).replaceAll('__SITE_NOM__', esc(site.nom)).replaceAll('__SITE_SOUS_TITRE__', esc(site.sousTitre));
   // Mesure d'audience (Umami, sur le serveur du site) : seulement si elle est installée ; le script n'est chargé
   // par app.js que si le visiteur ne l'a pas refusée dans la page Confidentialité.

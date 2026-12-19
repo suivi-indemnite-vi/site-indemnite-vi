@@ -284,6 +284,7 @@ V.accueil = ()=>`
   <section class="cards" aria-label="Modules">
     <a class="mod on" href="/pouvoir-achat"><h3>Pouvoir d’achat VI</h3><span class="muted small">Indemnité actuelle, pouvoir d'achat, historique, grille des indemnités.</span></a>
     <a class="mod on" href="/epargne"><h3>Épargne en VI</h3><span class="muted small">Ce qu’il vous reste chaque mois et sur tout le VI selon la zone, vos dépenses et le taux de change ; comparaison entre pays.</span></a>
+    <a class="mod on" href="/indemnite-vie"><h3>Fiche pays</h3><span class="muted small">Tout sur un pays en une page : indemnité VIE et VIA de chaque ville, évolution depuis 2014, pouvoir d’achat, épargne possible et témoignages.</span></a>
     <a class="mod on" href="/temoignages"><h3>Témoignages de VI</h3><span class="muted small">Logement, budget, fins de mois, satisfaction : les réponses des volontaires à un questionnaire anonyme, dans le monde et par pays.</span></a>
     ${['Fiscalité du VI','Logement en VI et remboursement par l\'entreprise','Remboursement des frais de bagages et transports en VI','Assurance santé en VI','Fin de VI','Carte du monde des VI'].map(t=>
       `<div class="mod off" aria-disabled="true"><span class="badge">🚧 Bientôt disponible</span><h3>${t}</h3></div>`).join('')}
@@ -295,8 +296,88 @@ V.accueil = ()=>`
   </section>`;
 
 
+/* ===================== Module Fiche pays : une page par pays ===================== */
+// Adresse d'une fiche : « #fiche/japon » dans la maquette, « /indemnite-vie/japon » sur le site (même règle de nom que lib/fiches.ts)
+const ficheSlug=p=>String(p).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+const ficheHref=slug=>'/indemnite-vie/'+slug;
+const ficheUrl=slug=>'/indemnite-vie/'+slug;   // adresse réelle (mesure d'audience, partage)
+function ficheVue(v){ if(v.startsWith('fiche/')){ st.fichePays=v.slice(6); return 'fiche'; } return v; }
+// Pays ayant au moins une zone d'indemnité en vigueur, avec leurs zones
+function fichePaysListe(){ if(st.ficheL&&st.ficheL.H===H) return st.ficheL.l;
+  const par={}; Object.entries(temZonesActives(H.zones)).forEach(([z,Z])=>{ (par[Z.p]??=[]).push(z); });
+  const l=Object.keys(par).sort((a,b)=>titleCase(a).localeCompare(titleCase(b),'fr')).map(p=>({p, slug:ficheSlug(p), nom:titleCase(p), zones:par[p].sort((a,b)=>zoneLabel(a).localeCompare(zoneLabel(b),'fr'))}));
+  st.ficheL={H,l}; return l; }
+function ficheZoneInfo(z){ const rows=seriesFor(z); if(!rows) return null; const i=rows.map(r=>r.total!=null).lastIndexOf(true); if(i<0) return null;
+  const cur=rows[i], an=rows[i-12]&&rows[i-12].total!=null?rows[i-12]:null; return {z, rows, cur, an, var1:an?cur.total/an.total-1:null}; }
+const ficheLien=()=>`<p class="small" style="margin:0"><a href="/">← Tous les modules</a> · <a href="/indemnite-vie">Tous les pays</a></p>`;
+let ficheEssais=0;
+function ficheAttendre(){ if(EP&&st.tem) { ficheEssais=0; return; } if(ficheEssais++>20) return; setTimeout(()=>{ if(st.vue==='fiche') render(); },700); }
+
+V.fiches=()=>{
+  const l=fichePaysListe();
+  return `<section class="view">${ficheLien()}<h1>Fiche pays</h1>
+  <p class="muted" style="margin:0;max-width:75ch">Choisissez un pays : indemnité ${st.mode.toUpperCase()} de chaque ville, évolution depuis 2014, pouvoir d’achat, épargne possible et témoignages de volontaires, sur une seule page.</p>
+  <div class="toolbar"><div class="field"><label for="ficheQ">Rechercher un pays</label><input type="text" id="ficheQ" placeholder="ex. Japon, Brésil…" autocomplete="off"></div>${modeToggle()}<span class="small muted" style="padding-bottom:8px">${l.length} pays</span></div>
+  <div class="tscroll"><table class="list fit" id="ficheT"><thead><tr><th>Pays</th><th class="r">Indemnité ${st.mode.toUpperCase()} mensuelle</th><th class="r hide-sm">Zones</th></tr></thead><tbody>
+  ${l.map(o=>{ const t=o.zones.map(ficheZoneInfo).filter(Boolean).map(x=>x.cur.total), mn=t.length?Math.min(...t):null, mx=t.length?Math.max(...t):null;
+    return `<tr data-q="${esc(o.nom.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())}"><td><a href="${ficheHref(o.slug)}">${esc(o.nom)}</a></td><td class="r num">${mn==null?'—':mn===mx?fmt(mn)+' €':`${fmt(mn)} € à ${fmt(mx)} €`}</td><td class="r num hide-sm">${o.zones.length}</td></tr>`; }).join('')}
+  </tbody></table></div>
+  <p class="small muted" style="margin:0">Montant mensuel en vigueur (part fixe + part géographique), d’après les arrêtés publiés au Journal officiel. Plusieurs montants quand le pays compte plusieurs zones (capitale, grandes villes…).</p></section>`;
+};
+document.addEventListener('input',e=>{ if(e.target.id!=='ficheQ') return; const q=e.target.value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  document.querySelectorAll('#ficheT tbody tr').forEach(r=>{ r.hidden=!!q&&!r.dataset.q.includes(q); }); });
+
+V.fiche=()=>{
+  const l=fichePaysListe(), k=l.findIndex(o=>o.slug===st.fichePays), o=l[k];
+  if(!o) return `<section class="view">${ficheLien()}<h1>Pays introuvable</h1><p class="muted">Ce pays n’a pas d’indemnité en vigueur, ou l’adresse est incorrecte. <a href="/indemnite-vie">Voir la liste des pays</a>.</p></section>`;
+  ficheAttendre();
+  const M=st.mode.toUpperCase(), infos=o.zones.map(ficheZoneInfo).filter(Boolean);
+  const zSel=o.zones.includes(st.ficheZ)?st.ficheZ:(infos[0]?.z||o.zones[0]); st.ficheZ=zSel;
+  const I=infos.find(x=>x.z===zSel), plus=o.zones.length>1;
+  // 1. Montant de chaque zone
+  const tab=`<div class="tscroll"><table class="list fit"><thead><tr><th>Zone</th><th class="r hide-sm">Part fixe</th><th class="r">Part géo.</th><th class="r">Total mensuel</th><th class="r">Sur 1 an</th><th class="hide-sm">Source</th></tr></thead><tbody>
+    ${infos.map(x=>`<tr><td>${esc(zoneLabel(x.z))}</td><td class="r num hide-sm">${fmt(x.cur.fixe)} €</td><td class="r num">${fmt(x.cur.geo)} €</td><td class="r num"><strong>${fmt(x.cur.total)} €</strong></td>
+      <td class="r num"><span class="${x.var1==null?'':x.var1>=0?'up':'down'}">${pct(x.var1,1)}</span></td><td class="hide-sm small">${x.cur.community?'communauté':x.cur.srcId?`<a href="${LF(x.cur.srcId)}" target="_blank" rel="noopener">arrêté du JO</a>`:'arrêté du JO'}</td></tr>`).join('')}
+    </tbody></table></div>`;
+  // 2. Évolution, monnaie locale et pouvoir d'achat de la zone choisie
+  let evo='', loc='';
+  if(I){
+    evo=spark(I.rows.filter(r=>r.total!=null).map(r=>({m:r.m,v:r.total})),{label:`Indemnité ${M} mensuelle (€)`});
+    const dev=I.cur.dev, fx=[...I.rows].reverse().find(r=>r.fx!=null), j=I.rows.map(r=>pa(r)!=null).lastIndexOf(true), pa1=j>=12&&pa(I.rows[j-12])!=null?pa(I.rows[j])/pa(I.rows[j-12])-1:null;
+    const lignes=[];
+    if(dev&&dev!=='EUR'&&fx) lignes.push(`En monnaie locale : environ <strong>${fmt(I.cur.total*fx.fx,0)} ${esc(curLabel(dev))}</strong> par mois (taux BCE de ${esc(mlabel(fx.m))}).`);
+    if(dev==='EUR') lignes.push('Zone euro : pas de conversion, l’indemnité est versée et dépensée en euros.');
+    if(pa1!=null) lignes.push(`Pouvoir d’achat sur 1 an (change et inflation compris) : <strong class="${pa1>=0?'up':'down'}">${pct(pa1,1)}</strong>.`);
+    loc=lignes.length?`<ul style="margin:0;padding-left:18px;display:grid;gap:4px">${lignes.map(x=>`<li>${x}</li>`).join('')}</ul>`:'<p class="small muted" style="margin:0">Taux de change ou inflation non disponibles pour cette zone.</p>';
+  }
+  // 3. Épargne estimée
+  const E=EP?epEstimates()[zSel]:null;
+  const epa=!EP?'<p class="small muted" style="margin:0">Chargement de l’estimation…</p>':E?`<p style="margin:0">Dépenses courantes estimées : <strong>${fmt(E.tot,0)} €</strong> par mois, soit une épargne possible d’environ <strong class="${E.ind-E.tot>=0?'up':'down'}">${fmt(E.ind-E.tot,0)} €</strong> par mois pour un volontaire type.</p>${epPrecTxt(E)?`<p class="small muted" style="margin:0">${epPrecTxt(E)}</p>`:''}`:'<p class="small muted" style="margin:0">Pas d’estimation des dépenses pour cette zone.</p>';
+  // 4. Témoignages (statistiques à partir de TEM_SEUIL réponses)
+  temStore.charger(); const T=st.tem, G=T&&!T.indisponible?T.pays[o.p]:null;
+  const tem=!T?'<p class="small muted" style="margin:0">Chargement des témoignages…</p>':T.indisponible?'<p class="small muted" style="margin:0">Témoignages indisponibles pour l’instant.</p>'
+    :G&&G.a?`${temDemoNote()}${temKpis(G.a,G.n)}<div><a class="btn ghost" href="/temoignages-pays" data-fiche-tem="${esc(o.p)}">Voir tous les témoignages du pays</a></div>`
+    :`<p style="margin:0">${G&&G.n?`${G.n} réponse${G.n>1?'s':''} pour l’instant`:'Aucune réponse pour l’instant'} : les statistiques s’affichent à partir de ${TEM_SEUIL} réponses.</p><div><a class="btn" href="/temoignages-questionnaire">Vous êtes ou avez été volontaire ici ? Répondre au questionnaire</a></div>`;
+  const prev=l[k-1], next=l[k+1];
+  return `<section class="view">${ficheLien()}
+  <h1>Indemnité ${M} · ${esc(o.nom)}</h1>
+  <p class="muted" style="margin:0;max-width:75ch">Montant mensuel en vigueur au ${I?d1(quarterStart(I.cur.m)):'—'} : part fixe, identique partout, plus part géographique propre à ${plus?'chaque zone du pays':'ce pays'}, d’après les arrêtés publiés au Journal officiel.</p>
+  <div class="toolbar">${modeToggle()}${plus?`<div class="field"><label for="ficheZ">Zone pour l’évolution, le pouvoir d’achat et l’épargne</label><select id="ficheZ">${o.zones.map(z=>`<option value="${esc(z)}" ${z===zSel?'selected':''}>${esc(zoneLabel(z))}</option>`).join('')}</select></div>`:''}</div>
+  <div class="panel"><h2>Indemnité ${M} mensuelle${plus?' par zone':''}</h2>${tab}</div>
+  <div class="grid2">
+    <div class="panel"><h2>Évolution depuis 2014${plus?` · ${esc(zoneLabel(zSel))}`:''}</h2>${evo||'<p class="small muted" style="margin:0">Pas assez de données.</p>'}</div>
+    <div class="panel"><h2>Sur place${plus?` · ${esc(zoneLabel(zSel))}`:''}</h2>${loc}<div><a class="btn ghost" href="/pouvoir-achat" data-zone="${esc(zSel)}">Voir le détail du pouvoir d’achat</a></div></div>
+    <div class="panel"><h2>Épargne possible${plus?` · ${esc(zoneLabel(zSel))}`:''}</h2>${epa}<div><a class="btn ghost" href="/epargne" data-zone="${esc(zSel)}">Simuler mon épargne</a></div></div>
+    <div class="panel"><h2>Témoignages de volontaires</h2>${tem}</div>
+  </div>
+  <p class="small" style="margin:0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">${prev?`<a href="${ficheHref(prev.slug)}">← ${esc(prev.nom)}</a>`:'<span></span>'}<a href="/indemnite-vie">Tous les pays</a>${next?`<a href="${ficheHref(next.slug)}">${esc(next.nom)} →</a>`:'<span></span>'}</p></section>`;
+};
+document.addEventListener('change',e=>{ if(e.target.id==='ficheZ'){ st.ficheZ=e.target.value; render(); } });
+document.addEventListener('click',e=>{ const b=e.target.closest?.('[data-fiche-tem]'); if(b){ st.temP=b.dataset.ficheTem; st.temZ=''; } });
+
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.17.0', d:'', items:['Nouveau module « Fiche pays » sur la page d’accueil : une page par pays (ex. /indemnite-vie/japon) avec l’indemnité VIE et VIA de chaque ville, son évolution depuis 2014, le montant en monnaie locale et le pouvoir d’achat, l’épargne possible et les témoignages de volontaires', 'Espace admin, « Partage liens » : lien marqué de la fiche de n’importe quel pays']},
   {v:'1.16.0', d:'', items:['Espace admin : nouveau module global « Partage liens » — liens de toutes les pages avec un marqueur selon l’endroit du partage (WhatsApp, LinkedIn, Facebook, forum, école…), bouton Copier et message prêt à partager ; les visites arrivées par ces liens apparaissent dans Statistiques → Sources des visiteurs']},
   {v:'1.15.2', d:'', items:['Référencement : titres et descriptions des pages rédigés selon les recherches des internautes (« salaire VIE », grille de l’année, classement des pays…), questions fréquentes avec réponses chiffrées et date de mise à jour des données']},
   {v:'1.15.1', d:'', items:['Référencement : chaque page contient désormais, dès son chargement, un vrai texte lisible par les moteurs de recherche (explication de l’indemnité, montants officiels par pays, évolution de la part fixe) ; l’affichage pour les visiteurs ne change pas']},
@@ -1397,25 +1478,29 @@ const dateMtl=(x,heure)=>x?new Date(x).toLocaleString('fr-FR',{timeZone:'America
 /* ===== Partage liens (module global) : liens des pages avec marqueur utm_source ===== */
 // Adresse publique du site (le port la remplace par l'adresse réelle, sans « apercu. »)
 const LIEN_BASE=location.origin.replace('//apercu.','//');   // adresse publique (jamais l'aperçu)
-const LIEN_PAGES=[['accueil','Accueil'],['pays','Grille des indemnités par pays'],['comparaison','Classement des pays'],['remuneration','Pouvoir d’achat en monnaie locale'],['historique','Historique depuis 2014'],['epargne','Simulateur d’épargne'],['epargne-pays','Épargne : comparaison des pays'],['temoignages','Témoignages de volontaires'],['temoignages-pays','Témoignages par pays'],['temoignages-repondre','Questionnaire Témoignages (appel à répondre)'],['methodo','Méthodologie et sources']];
+const LIEN_PAGES=[['accueil','Accueil'],['fiches','Fiche pays : liste des pays'],['pays','Grille des indemnités par pays'],['comparaison','Classement des pays'],['remuneration','Pouvoir d’achat en monnaie locale'],['historique','Historique depuis 2014'],['epargne','Simulateur d’épargne'],['epargne-pays','Épargne : comparaison des pays'],['temoignages','Témoignages de volontaires'],['temoignages-pays','Témoignages par pays'],['temoignages-repondre','Questionnaire Témoignages (appel à répondre)'],['methodo','Méthodologie et sources']];
 const LIEN_CANAUX=[['whatsapp','WhatsApp'],['linkedin','LinkedIn'],['facebook','Facebook'],['instagram','Instagram'],['reddit','Reddit'],['forum','Forum d’expatriés'],['ecole','École / université'],['association','Association'],['blog','Blog'],['email','E-mail'],['sms','SMS'],['autre','Autre (à préciser)']];
 const lienMarqueur=c=>String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
 const lienPage=v=>LIEN_BASE+((typeof ROUTES!=='undefined'&&ROUTES[v])||(v==='accueil'?'/':'/#'+v));
+const lienFiche=(slug,m)=>LIEN_BASE+ficheUrl(slug)+(m?'?utm_source='+encodeURIComponent(m):'');
 const lienAvec=(v,m)=>{ const u=lienPage(v); return m?u+(u.includes('?')?'&':'?')+'utm_source='+encodeURIComponent(m):u; };
 V['admin-liens'] = ()=>{
   if(!st.admin) return adminLogin();
   const canal=st.plCanal||'whatsapp', autre=st.plAutre||'';
   const m=canal==='autre'?lienMarqueur(autre):canal;
+  const lp=fichePaysListe(), pays=lp.find(o=>o.slug===st.plPays)||lp.find(o=>o.slug==='japon')||lp[0]||{slug:'',nom:''};
   const msg=`Bonjour ! Pour connaître l’indemnité des VIE / VIA dans chaque pays, son évolution et le pouvoir d’achat sur place, ce site gratuit est très pratique : ${lienAvec('accueil',m)}`;
   return `<section class="view">${adminHead('Administration · Partage liens',true)}
   <div class="note small" style="display:grid;gap:4px"><strong>🌐 Module global</strong><span>Liens vers les pages du site, avec un <strong>marqueur</strong> (« utm_source ») qui indique où vous les avez partagés. Les visiteurs arrivés par ces liens apparaissent dans <a href="#admin-stats">Statistiques</a> → Sources des visiteurs → <em>Liens avec étiquette</em>. Le marqueur ne contient aucune donnée personnelle.</span></div>
   <div class="toolbar">
     <div class="field"><label for="plCanal">Où allez-vous partager ?</label><select id="plCanal">${LIEN_CANAUX.map(([k,l])=>`<option value="${k}" ${k===canal?'selected':''}>${l}</option>`).join('')}</select></div>
     ${canal==='autre'?`<div class="field"><label for="plAutre">Nom du marqueur</label><input type="text" id="plAutre" value="${esc(autre)}" maxlength="40" placeholder="ex. groupe-vie-japon"></div>`:''}
+    <div class="field"><label for="plPays">Fiche d’un pays</label><select id="plPays">${fichePaysListe().map(o=>`<option value="${o.slug}" ${o.slug===pays.slug?'selected':''}>${esc(o.nom)}</option>`).join('')}</select></div>
     <span class="small muted" style="padding-bottom:8px">Marqueur : <code>${esc(m||'(à saisir)')}</code></span></div>
   ${canal==='autre'?'<p class="small muted" style="margin:0">Astuce : un marqueur précis (ex. <code>groupe-vie-japon</code>, <code>ecole-essec</code>) permet de savoir exactement quel partage a fonctionné. Lettres, chiffres et tirets seulement.</p>':''}
   <div class="panel"><h2>Liens des pages</h2>
     <div class="tscroll"><table class="list"><thead><tr><th>Page</th><th>Lien à partager</th><th></th></tr></thead><tbody>
+    ${(()=>{ const u=lienFiche(pays.slug,m); return `<tr><td>Fiche pays · ${esc(pays.nom)}</td><td class="small" style="word-break:break-all"><code>${esc(u)}</code></td><td class="r"><button type="button" class="btn ghost" data-copie="${esc(u)}">Copier</button></td></tr>`; })()}
     ${LIEN_PAGES.map(([v,l])=>{ const u=lienAvec(v,m); return `<tr><td>${esc(l)}</td><td class="small" style="word-break:break-all"><code>${esc(u)}</code></td><td class="r"><button type="button" class="btn ghost" data-copie="${esc(u)}">Copier</button></td></tr>`; }).join('')}
     </tbody></table></div></div>
   <div class="panel"><h2>Message prêt à partager</h2>
@@ -1425,7 +1510,7 @@ V['admin-liens'] = ()=>{
     <li>Sans marqueur, une visite venue de WhatsApp, d’un SMS ou d’un e-mail est comptée en « accès direct ou lien collé » : ces applications ne disent pas d’où vient le visiteur.</li>
     <li>Seuls les vrais visiteurs sont comptés (au moins 30 s sur une page avec une interaction), jamais les robots.</li></ul></section>`;
 };
-document.addEventListener('change',e=>{ if(e.target.id==='plCanal'){ st.plCanal=e.target.value; render(); } });
+document.addEventListener('change',e=>{ if(e.target.id==='plCanal'){ st.plCanal=e.target.value; render(); } if(e.target.id==='plPays'){ st.plPays=e.target.value; render(); } });
 document.addEventListener('input',e=>{ if(e.target.id==='plAutre'){ st.plAutre=e.target.value; const pos=e.target.selectionStart; render(); const i=document.getElementById('plAutre'); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(_){} } } });
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-copie]'); if(!b) return;
   const fin=ok=>{ const t=b.textContent; b.textContent=ok?'Copié ✓':'Copie impossible'; setTimeout(()=>{ b.textContent=t; },1500); };
@@ -1918,7 +2003,7 @@ function showBlock(){
 }
 
 /* ---------- Mesure d'audience : page vue à chaque page (navigation en #…), et actions importantes ---------- */
-const PAGE_NOMS={accueil:'Accueil', roadmap:'Nouveautés et feuille de route', remuneration:'Pouvoir d’achat VI · Vue d’ensemble', historique:'Pouvoir d’achat VI · Historique',
+const PAGE_NOMS={accueil:'Accueil', fiches:'Fiche pays · Tous les pays', fiche:'Fiche pays', roadmap:'Nouveautés et feuille de route', remuneration:'Pouvoir d’achat VI · Vue d’ensemble', historique:'Pouvoir d’achat VI · Historique',
   pays:'Pouvoir d’achat VI · Grille des indemnités', comparaison:'Pouvoir d’achat VI · Comparaison entre pays', proposer:'Pouvoir d’achat VI · Proposer une valeur',
   methodo:'Pouvoir d’achat VI · Méthodologie', indices:'Pouvoir d’achat VI · Méthodologie',
   epargne:'Épargne en VI · Simulateur', 'epargne-pays':'Épargne en VI · Comparaison entre pays', 'epargne-methodo':'Épargne en VI · Méthodologie',
@@ -1944,6 +2029,8 @@ function statsSource(p){
   return p;
 }
 function trackPage(view){
+  if(view==='fiche'){ const o=fichePaysListe().find(x=>x.slug===st.fichePays); if(!o||statsDerniere==='fiche/'+o.slug) return; statsDerniere='fiche/'+o.slug;
+    statsEnvoyer(()=>window.umami.track(p=>statsSource({...p, url:ficheUrl(o.slug), title:'Fiche pays · '+o.nom}))); return; }
   if(view.startsWith('admin')||statsDerniere===view) return; statsDerniere=view;   // l'espace admin n'est jamais compté
   const t=PAGE_NOMS[view]||view; statsEnvoyer(()=>window.umami.track(p=>statsSource({...p, url:ROUTES[view]||'/'+view, title:t})));
 }
@@ -2762,23 +2849,23 @@ V['admin-temoignages']=()=>{
   </section>`;
 };
 
-const ROUTES={"accueil": "/", "remuneration": "/pouvoir-achat", "historique": "/historique", "pays": "/grille-indemnites", "comparaison": "/comparaison-pays", "proposer": "/proposer", "methodo": "/methodologie", "indices": "/villes-cout-de-la-vie", "epargne": "/epargne", "epargne-pays": "/epargne-comparaison", "epargne-methodo": "/epargne-methodologie", "temoignages": "/temoignages", "temoignages-pays": "/temoignages-pays", "temoignages-repondre": "/temoignages-questionnaire", "roadmap": "/nouveautes", "dons": "/dons", "legal": "/mentions-legales", "confidentialite": "/confidentialite"};
+const ROUTES={"accueil": "/", "fiches": "/indemnite-vie", "remuneration": "/pouvoir-achat", "historique": "/historique", "pays": "/grille-indemnites", "comparaison": "/comparaison-pays", "proposer": "/proposer", "methodo": "/methodologie", "indices": "/villes-cout-de-la-vie", "epargne": "/epargne", "epargne-pays": "/epargne-comparaison", "epargne-methodo": "/epargne-methodologie", "temoignages": "/temoignages", "temoignages-pays": "/temoignages-pays", "temoignages-repondre": "/temoignages-questionnaire", "roadmap": "/nouveautes", "dons": "/dons", "legal": "/mentions-legales", "confidentialite": "/confidentialite"};
 const VUE_DE_CHEMIN=Object.fromEntries(Object.entries(ROUTES).map(([v,p])=>[p,v]));
 // Page affichée : « #… » (espace admin, anciens liens) sinon l'adresse de la page
-function vueCourante(){ const h=location.hash.slice(1); if(h) return h; return VUE_DE_CHEMIN[location.pathname.replace(/\/+$/,'')||'/']||'accueil'; }
+function vueCourante(){ const h=location.hash.slice(1); if(h) return h; const p=location.pathname.replace(/\/+$/,'')||'/', f=p.match(/^\/indemnite-vie\/([a-z0-9-]+)$/); return f?'fiche/'+f[1]:(VUE_DE_CHEMIN[p]||'accueil'); }
 // Ancien lien « #historique » → adresse propre « /historique »
 function normaliserAdresse(){ const h=location.hash.slice(1); if(h&&ROUTES[h]) history.replaceState(null,'',ROUTES[h]+location.search); }
 normaliserAdresse();
 // Liens internes : changement de page sans recharger le site
 document.addEventListener('click',e=>{ const a=e.target.closest?.('a[href^="/"]'); if(!a||a.target||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey) return;
-  const p=a.getAttribute('href'); if(!(p in VUE_DE_CHEMIN)) return; e.preventDefault();
+  const p=a.getAttribute('href'); if(!(p in VUE_DE_CHEMIN)&&!/^\/indemnite-vie\/[a-z0-9-]+$/.test(p)) return; e.preventDefault();
   if(location.pathname!==p||location.hash) history.pushState(null,'',p); st.drawer=null; window.scrollTo(0,0); render(); });
 function render(){
-  const v=vueCourante(); const view=V[v]?v:'accueil';
+  const v=ficheVue(vueCourante()); const view=V[v]?v:'accueil';
   const inModule=['remuneration','historique','pays','comparaison','proposer','methodo','indices'].includes(view), inEp=view.startsWith('epargne'), inTem=view.startsWith('temoignages');
   st.vue=view; epNav(inEp,inTem);
   $('#modnav').hidden=!(inModule||inEp||inTem); const mb=$('#menuBtn'); if(mb){ mb.hidden=!(inModule||inEp||inTem); mb.setAttribute('aria-expanded','false'); } document.body.classList.remove('menu-open');
-  const mn=inModule?'Pouvoir d’achat VI':inEp?'Épargne en VI':inTem?'Témoignages de VI':view==='admin-temoignages'?'Administration · Témoignages':view==='admin-epargne'?'Administration · Épargne en VI':view==='admin-pouvoir'?'Administration · Pouvoir d’achat VI':view==='admin-stats'?'Administration · Statistiques':view==='admin-messages'?'Administration · Messages':view==='admin-certificats'?'Administration · Certificats https':view==='admin-liens'?'Administration · Partage liens':view==='admin'?'Administration':view==='roadmap'?'Nouveautés et feuille de route':view==='dons'?'Dons pour l’hébergement':'';
+  const mn=inModule?'Pouvoir d’achat VI':inEp?'Épargne en VI':inTem?'Témoignages de VI':(view==='fiche'||view==='fiches')?'Fiche pays':view==='admin-temoignages'?'Administration · Témoignages':view==='admin-epargne'?'Administration · Épargne en VI':view==='admin-pouvoir'?'Administration · Pouvoir d’achat VI':view==='admin-stats'?'Administration · Statistiques':view==='admin-messages'?'Administration · Messages':view==='admin-certificats'?'Administration · Certificats https':view==='admin-liens'?'Administration · Partage liens':view==='admin'?'Administration':view==='roadmap'?'Nouveautés et feuille de route':view==='dons'?'Dons pour l’hébergement':'';
   $('#modname').textContent=mn; $('#modname').hidden=!mn;
   $('#statusbar').innerHTML = inModule ? statusBar() : '';
   const navView = view==='indices' ? 'methodo' : view;   // le tableau des villes fait partie de la Méthodologie

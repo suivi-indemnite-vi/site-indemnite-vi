@@ -3,12 +3,15 @@
  * avec un titre et une description propres. La même table est reprise dans public/app.js (ROUTES) :
  * un test vérifie qu'elles restent identiques.
  */
-export type Page = { vue: string; chemin: string; titre: string; description: string; frequence: 'daily' | 'weekly' | 'monthly'; priorite: number; indexer?: boolean };
+export type Page = { vue: string; chemin: string; titre: string; description: string; frequence: 'daily' | 'weekly' | 'monthly'; priorite: number; indexer?: boolean; pays?: string };   // pays : nom d'adresse d'une fiche pays
 
 export const PAGES: Page[] = [
   { vue: 'accueil', chemin: '/', titre: 'Salaire VIE et VIA {annee} : indemnité par pays, évolution, pouvoir d’achat',
     description: 'Combien gagne un VIE ou un VIA ? Indemnité mensuelle par pays et par ville, son évolution et le pouvoir d’achat sur place, d’après le Journal officiel. Gratuit.',
     frequence: 'daily', priorite: 1 },
+  { vue: 'fiches', chemin: '/indemnite-vie', titre: 'Indemnité VIE {annee} par pays : la fiche de chaque pays',
+    description: 'Fiche de chaque pays : indemnité VIE et VIA par ville, évolution depuis 2014, pouvoir d’achat, épargne possible et témoignages de volontaires.',
+    frequence: 'weekly', priorite: 0.9 },
   { vue: 'remuneration', chemin: '/pouvoir-achat', titre: 'Salaire VIE en monnaie locale : pouvoir d’achat, change et inflation',
     description: 'Indemnité VIE / VIA convertie en monnaie locale au taux de la BCE, comparée à l’inflation du pays : votre pouvoir d’achat sur place, mois par mois.',
     frequence: 'daily', priorite: 0.9 },
