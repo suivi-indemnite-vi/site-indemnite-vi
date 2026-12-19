@@ -356,8 +356,8 @@ V.fiche=()=>{
   // 4. Témoignages (statistiques à partir de TEM_SEUIL réponses)
   temStore.charger(); const T=st.tem, G=T&&!T.indisponible?T.pays[o.p]:null;
   const tem=!T?'<p class="small muted" style="margin:0">Chargement des témoignages…</p>':T.indisponible?'<p class="small muted" style="margin:0">Témoignages indisponibles pour l’instant.</p>'
-    :G&&G.a?`${temDemoNote()}${temKpis(G.a,G.n)}<div><a class="btn ghost" href="/temoignages-pays" data-fiche-tem="${esc(o.p)}">Voir tous les témoignages du pays</a></div>`
-    :`<p style="margin:0">${G&&G.n?`${G.n} réponse${G.n>1?'s':''} pour l’instant`:'Aucune réponse pour l’instant'} : les statistiques s’affichent à partir de ${TEM_SEUIL} réponses.</p><p class="small muted" style="margin:0">Vous êtes ou avez été volontaire dans ce pays ? Partagez votre expérience en 5 minutes, sans nom ni e-mail.</p><div><a class="btn" href="/temoignages-questionnaire">Répondre au questionnaire</a></div>`;
+    :G&&G.a?`${temDemoNote()}${temKpis(G.a,G.n)}<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="/temoignages-pays" data-fiche-tem="${esc(o.p)}">Voir tous les témoignages du pays</a><a class="btn ghost" href="/temoignages">Voir les témoignages monde</a></div>`
+    :`<p style="margin:0">${G&&G.n?`${G.n} réponse${G.n>1?'s':''} pour l’instant`:'Aucune réponse pour l’instant'} : les statistiques s’affichent à partir de ${TEM_SEUIL} réponses.</p><p class="small muted" style="margin:0">Vous êtes ou avez été volontaire dans ce pays ? Partagez votre expérience en 5 minutes, sans nom ni e-mail.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="/temoignages-questionnaire">Répondre au questionnaire</a><a class="btn ghost" href="/temoignages">Voir les témoignages monde</a></div>`;
   const prev=l[k-1], next=l[k+1];
   return `<section class="view">${ficheLien()}
   <h1>Indemnité ${M} · ${esc(o.nom)}</h1>
@@ -377,6 +377,7 @@ document.addEventListener('click',e=>{ const b=e.target.closest?.('[data-fiche-t
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.17.2', d:'', items:['Fiche pays : bouton « Voir les témoignages monde » dans tous les cas (le bouton vers les témoignages du pays reste réservé aux pays ayant au moins 5 réponses)']},
   {v:'1.17.1', d:'', items:['Fiche pays : bouton « Répondre au questionnaire » des témoignages raccourci (le texte débordait du bouton)']},
   {v:'1.17.0', d:'', items:['Nouveau module « Fiche pays » sur la page d’accueil : une page par pays (ex. /indemnite-vie/japon) avec l’indemnité VIE et VIA de chaque ville, son évolution depuis 2014, le montant en monnaie locale et le pouvoir d’achat, l’épargne possible et les témoignages de volontaires', 'Espace admin, « Partage liens » : lien marqué de la fiche de n’importe quel pays']},
   {v:'1.16.0', d:'', items:['Espace admin : nouveau module global « Partage liens » — liens de toutes les pages avec un marqueur selon l’endroit du partage (WhatsApp, LinkedIn, Facebook, forum, école…), bouton Copier et message prêt à partager ; les visites arrivées par ces liens apparaissent dans Statistiques → Sources des visiteurs']},
