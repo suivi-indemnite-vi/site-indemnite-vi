@@ -2,6 +2,9 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.17.1
+- Fiche pays : bouton « Répondre au questionnaire » des témoignages raccourci (le texte débordait du bouton)
+
 ### Version 1.17.0
 - Nouveau module « Fiche pays » sur la page d’accueil : une page par pays (ex. /indemnite-vie/japon) avec l’indemnité VIE et VIA de chaque ville, son évolution depuis 2014, le montant en monnaie locale et le pouvoir d’achat, l’épargne possible et les témoignages de volontaires
 - Espace admin, « Partage liens » : lien marqué de la fiche de n’importe quel pays
