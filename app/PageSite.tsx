@@ -23,6 +23,8 @@ const base = () => (process.env.SITE_URL || 'http://localhost:3000').replace(/\/
 /** Titre, description, adresse canonique et aperçu de partage de la page */
 export function metadonnees(page: Page): Metadata {
   const site = reglagesSite();
+  // Image de partage : propre à chaque fiche pays (le pays et son indemnité), sinon l'image générale du site
+  const imageOg = page.vue === 'fiche' ? `${page.chemin}/opengraph-image` : '/opengraph-image';
   const titre = page.vue === 'accueil' ? `${titrePage(page)} · ${site.nom}` : `${titrePage(page)} · ${site.nom}`;   // mots-clés en premier : Google coupe les titres longs
   return {
     metadataBase: new URL(base()),
@@ -31,8 +33,8 @@ export function metadonnees(page: Page): Metadata {
     // Pages secondaires : pas dans les résultats de recherche (les liens restent suivis)
     ...(page.indexer === false ? { robots: { index: false, follow: true } } : {}),
     openGraph: { type: 'website', locale: 'fr_FR', siteName: site.nom, title: titre, description: page.description, url: page.chemin,
-      images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: titrePage(page) }] },
-    twitter: { card: 'summary_large_image', title: titre, description: page.description, images: ['/opengraph-image'] },
+      images: [{ url: imageOg, width: 1200, height: 630, alt: titrePage(page) }] },
+    twitter: { card: 'summary_large_image', title: titre, description: page.description, images: [imageOg] },
   };
 }
 

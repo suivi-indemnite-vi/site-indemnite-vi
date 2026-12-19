@@ -1,6 +1,6 @@
 import { buildExports } from '@/lib/export';
 import { PAGES, titrePage, type Page } from '@/lib/pages';
-import { fichesPays, ficheParSlug, type Fiche } from '@/lib/fiches';
+import { fichesPays, ficheParSlug, slugPays, nomPays, type Fiche } from '@/lib/fiches';
 
 /**
  * Contenu écrit par le serveur dans chaque page, lisible par les moteurs de recherche (et sans JavaScript).
@@ -18,7 +18,7 @@ const jourTxt = (d: string) => { const [a, mm, j] = d.split('-'); return `${Numb
 const p = (t: string) => `<p>${t}</p>`;
 const lien = (vue: string, texte: string) => { const x = PAGES.find(q => q.vue === vue); return x ? `<a href="${x.chemin}">${esc(texte)}</a>` : esc(texte); };
 
-type Ligne = { z: string; geo: number; total: number };
+type Ligne = { z: string; pays: string; geo: number; total: number };
 type Donnees = { fixe: number; effet?: string; maj?: string; lignes: Ligne[]; fixes: [string, number][] };
 
 /** Montants VIE en vigueur : part fixe + part géographique de chaque zone */
@@ -27,14 +27,17 @@ async function montants(): Promise<Donnees | null> {
   const fixes: [string, number][] = (histo.fixe ?? []).map((f: any[]) => [f[0], f[1]]);
   const fixe = fixes.at(-1)?.[1];
   if (fixe == null || !data.zones?.length) return null;
-  const lignes: Ligne[] = data.zones.map((x: any) => ({ z: x.z, geo: x.geo, total: fixe + x.geo }))
+  const lignes: Ligne[] = data.zones.map((x: any) => ({ z: x.z, pays: x.pays, geo: x.geo, total: fixe + x.geo }))
     .sort((a: Ligne, b: Ligne) => a.z.localeCompare(b.z, 'fr'));
   return { fixe, effet: histo.arretes?.cur?.effet?.slice(0, 7), maj: data.generated, lignes, fixes };
 }
 
+/** Nom de zone avec le nom correct du pays : « ETATS-UNIS (NEW YORK) » → « États-Unis (New York) » */
+const nomZoneSeo = (z: string, pays: string) => { const m = z.match(/^(.*?)\s*\((.*)\)$/); return nomPays(pays) + (m ? ` (${nom(m[2])})` : ''); };
+
 const tableau = (lignes: Ligne[], fixe: number, legende: string) =>
   `<table><caption>${esc(legende)}</caption><thead><tr><th>Pays / ville</th><th>Part fixe</th><th>Part géographique</th><th>Indemnité VIE mensuelle</th></tr></thead><tbody>${
-    lignes.map(l => `<tr><td>${esc(nom(l.z))}</td><td>${eur(fixe)}</td><td>${eur(l.geo)}</td><td>${eur(l.total)}</td></tr>`).join('')}</tbody></table>`;
+    lignes.map(l => `<tr><td><a href="/indemnite-vie/${slugPays(l.pays)}">${esc(nomZoneSeo(l.z, l.pays))}</a></td><td>${eur(fixe)}</td><td>${eur(l.geo)}</td><td>${eur(l.total)}</td></tr>`).join('')}</tbody></table>`;
 
 /** Questions-réponses : affichées dans la page et décrites pour les moteurs (FAQPage) */
 type QR = [string, string];
@@ -51,10 +54,10 @@ const COMPOSITION = 'L’indemnité mensuelle d’un volontaire international en
 
 function faqCommune(m: Donnees | null): QR[] {
   if (!m) return [];
-  const { haut, bas, med } = reperes(m);
+  const { haut, bas, med } = reperes(m); const nz = (l: Ligne) => nomZoneSeo(l.z, l.pays);
   const quand = m.effet ? ` au 1er ${moisTxt(m.effet)}` : '';
   return [
-    ['Combien gagne un VIE par mois ?', `${quand ? 'Au' + quand.slice(3) : 'Actuellement'}, l’indemnité mensuelle d’un VIE va de ${eur(bas.total)} (${nom(bas.z)}) à ${eur(haut.total)} (${nom(haut.z)}), part fixe de ${eur(m.fixe)} comprise. La moitié des ${m.lignes.length} zones se situe au-dessus de ${eur(med.total)}.`],
+    ['Combien gagne un VIE par mois ?', `${quand ? 'Au' + quand.slice(3) : 'Actuellement'}, l’indemnité mensuelle d’un VIE va de ${eur(bas.total)} (${nz(bas)}) à ${eur(haut.total)} (${nz(haut)}), part fixe de ${eur(m.fixe)} comprise. La moitié des ${m.lignes.length} zones se situe au-dessus de ${eur(med.total)}.`],
     ['Comment est calculée l’indemnité VIE ?', 'Elle additionne une part fixe, la même partout, et une part géographique propre à chaque zone d’affectation, fixée par arrêté publié au Journal officiel et révisée chaque trimestre.'],
     ['Quelle différence entre l’indemnité VIE et l’indemnité VIA ?', 'Le calcul est le même (part fixe + part géographique), mais la part géographique du VIA peut différer de celle du VIE dans certaines zones. Le site affiche les deux barèmes.'],
     ['L’indemnité VIE suffit-elle pour vivre sur place ?', 'Cela dépend du pays : du coût de la vie, du loyer et du taux de change. Le module Pouvoir d’achat convertit l’indemnité en monnaie locale, le simulateur d’épargne estime ce qu’il reste chaque mois, et les témoignages de volontaires donnent les loyers et budgets réels.'],
@@ -66,19 +69,19 @@ function faqCommune(m: Donnees | null): QR[] {
 function corpsFiche(f: Fiche): { html: string; faq: QR[] } {
   const zs = f.zones.filter(z => z.vie), plus = zs.length > 1, q = zs[0]?.vie?.q;
   const quand = q ? ` au 1er ${moisTxt(q)}` : '';
-  const tab = `<table><caption>${esc(`Indemnité mensuelle VIE et VIA, ${f.nom}${quand}`)}</caption><thead><tr><th>Zone</th><th>Part fixe</th><th>Part géographique VIE</th><th>Indemnité VIE</th><th>Indemnité VIA</th></tr></thead><tbody>${
+  const tab = `<table><caption>${esc(`Indemnité mensuelle VIE et VIA ${f.dans}${quand}`)}</caption><thead><tr><th>Zone</th><th>Part fixe</th><th>Part géographique VIE</th><th>Indemnité VIE</th><th>Indemnité VIA</th></tr></thead><tbody>${
     f.zones.map(z => `<tr><td>${esc(z.label)}</td><td>${z.vie ? eur(z.vie.fixe) : '—'}</td><td>${z.vie ? eur(z.vie.geo) : '—'}</td><td>${z.vie ? eur(z.vie.total) : '—'}</td><td>${z.via ? eur(z.via.total) : '—'}</td></tr>`).join('')}</tbody></table>`;
   const cols = zs.slice(0, 4), ans = [...new Set(cols.flatMap(z => z.annees.map(a => a.annee)))].sort().reverse();
-  const evo = ans.length ? `<h2>${esc(`Évolution de l’indemnité VIE depuis ${ans.at(-1)}, ${f.nom}`)}</h2><table><thead><tr><th>Janvier</th>${cols.map(z => `<th>${esc(z.label)}</th>`).join('')}</tr></thead><tbody>${
+  const evo = ans.length ? `<h2>${esc(`Évolution de l’indemnité VIE ${f.dans} depuis ${ans.at(-1)}`)}</h2><table><thead><tr><th>Janvier</th>${cols.map(z => `<th>${esc(z.label)}</th>`).join('')}</tr></thead><tbody>${
     ans.map(a => `<tr><td>${a}</td>${cols.map(z => { const v = z.annees.find(x => x.annee === a); return `<td>${v ? eur(v.total) : '—'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>` : '';
   const montants = zs.map(z => `${z.label} : ${eur(z.vie!.total)}`).join(' ; ');
   const faq: QR[] = [];
-  if (zs.length) faq.push([`${f.nom} : combien gagne un VIE par mois ?`, `${quand ? 'Au' + quand.slice(3) : 'Actuellement'}, l’indemnité mensuelle d’un VIE ${plus ? 'dépend de la zone (' + montants + ')' : 'est de ' + eur(zs[0].vie!.total)}, part fixe de ${eur(zs[0].vie!.fixe)} comprise (montants fixés par arrêté au Journal officiel).`]);
+  if (zs.length) faq.push([`Combien gagne un VIE ${f.dans} par mois ?`, `${quand ? 'Au' + quand.slice(3) : 'Actuellement'}, l’indemnité mensuelle d’un VIE ${plus ? 'dépend de la zone (' + montants + ')' : 'est de ' + eur(zs[0].vie!.total)}, part fixe de ${eur(zs[0].vie!.fixe)} comprise (montants fixés par arrêté au Journal officiel).`]);
   const diff = f.zones.filter(z => z.vie && z.via && Math.abs(z.vie.total - z.via.total) > 0.005);
-  if (zs.length) faq.push([`${f.nom} : l’indemnité VIA est-elle la même que l’indemnité VIE ?`, diff.length ? `Non, pas partout : ${diff.map(z => `${z.label} : ${eur(z.via!.total)} en VIA contre ${eur(z.vie!.total)} en VIE`).join(' ; ')}.` : 'Oui : les montants VIA sont actuellement identiques aux montants VIE dans ce pays.']);
+  if (zs.length) faq.push([`L’indemnité VIA est-elle la même que l’indemnité VIE ${f.dans} ?`, diff.length ? `Non, pas partout : ${diff.map(z => `${z.label} : ${eur(z.via!.total)} en VIA contre ${eur(z.vie!.total)} en VIE`).join(' ; ')}.` : 'Oui : les montants VIA sont actuellement identiques aux montants VIE dans ce pays.']);
   const z0 = zs[0], a0 = z0?.annees[0], a1 = z0?.annees.at(-1);
-  if (a0 && a1 && a0.annee !== a1.annee) faq.push([`${f.nom} : comment l’indemnité VIE a-t-elle évolué ?`, `${plus ? z0.label + ' : l' : 'L'}’indemnité VIE est passée de ${eur(a0.total)} en janvier ${a0.annee} à ${eur(a1.total)} en janvier ${a1.annee} (${((a1.total / a0.total - 1) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %). Le pouvoir d’achat dépend aussi du taux de change et de l’inflation sur place.`]);
-  return { faq, html: p(COMPOSITION) + `<h2>${esc(`Indemnité VIE et VIA${plus ? ' par zone' : ''}, ${f.nom}`)}</h2>` + tab + evo
+  if (a0 && a1 && a0.annee !== a1.annee) faq.push([`Comment l’indemnité VIE a-t-elle évolué ${f.dans} ?`, `${plus ? z0.label + ' : l' : 'L'}’indemnité VIE est passée de ${eur(a0.total)} en janvier ${a0.annee} à ${eur(a1.total)} en janvier ${a1.annee} (${((a1.total / a0.total - 1) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %). Le pouvoir d’achat dépend aussi du taux de change et de l’inflation sur place.`]);
+  return { faq, html: p(COMPOSITION) + `<h2>${esc(`Indemnité VIE et VIA ${f.dans}${plus ? ', par zone' : ''}`)}</h2>` + tab + evo
     + `<h2>Sur place</h2>` + p(`Pour savoir ce que vaut cette indemnité dans le pays : ${lien('remuneration', 'pouvoir d’achat en monnaie locale')}, ${lien('epargne', 'simulateur d’épargne')} et ${lien('temoignages-pays', 'témoignages de volontaires par pays')}.`)
     + faqHtml(faq) + p(`<a href="/indemnite-vie">Toutes les fiches pays</a>`) };
 }
@@ -98,7 +101,7 @@ async function corps(page: Page): Promise<{ html: string; faq: QR[] }> {
       const l = await fichesPays().catch(() => [] as Fiche[]);
       return { faq: [], html: base + maj + `<h2>Fiche de chaque pays</h2><ul>${l.map(f => { const t = f.zones.map(z => z.vie?.total).filter((x): x is number => x != null);
         const mn = Math.min(...t), mx = Math.max(...t);
-        return `<li><a href="/indemnite-vie/${f.slug}">${esc(`Indemnité VIE ${f.nom}`)}</a>${t.length ? ` : ${mn === mx ? eur(mn) : `${eur(mn)} à ${eur(mx)}`} par mois` : ''}</li>`; }).join('')}</ul>` };
+        return `<li><a href="/indemnite-vie/${f.slug}">${esc(`Indemnité VIE ${f.dans}`)}</a>${t.length ? ` : ${mn === mx ? eur(mn) : `${eur(mn)} à ${eur(mx)}`} par mois` : ''}</li>`; }).join('')}</ul>` };
     }
     case 'accueil': {
       if (!m) return { html: base, faq: [] };

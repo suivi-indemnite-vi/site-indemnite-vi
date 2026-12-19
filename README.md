@@ -333,6 +333,11 @@ Deux branches seulement :
 ## Dernières versions
 
 <!-- journal:début -->
+### Version 1.18.0
+- Fiche pays : noms des pays écrits correctement (accents, « au Japon », « aux États-Unis ») ; un pays écrit de deux façons dans le Journal officiel n’a plus qu’une fiche
+- Liens vers la fiche du pays depuis la grille des indemnités, la comparaison entre pays, le pouvoir d’achat et les témoignages par pays
+- Partage d’une fiche pays (WhatsApp, LinkedIn…) : image d’aperçu propre au pays, avec son indemnité VIE du mois
+
 ### Version 1.17.2
 - Fiche pays : bouton « Voir les témoignages monde » dans tous les cas (le bouton vers les témoignages du pays reste réservé aux pays ayant au moins 5 réponses)
 
@@ -345,9 +350,6 @@ Deux branches seulement :
 
 ### Version 1.16.0
 - Espace admin : nouveau module global « Partage liens » — liens de toutes les pages avec un marqueur selon l’endroit du partage (WhatsApp, LinkedIn, Facebook, forum, école…), bouton Copier et message prêt à partager ; les visites arrivées par ces liens apparaissent dans Statistiques → Sources des visiteurs
-
-### Version 1.15.2
-- Référencement : titres et descriptions des pages rédigés selon les recherches des internautes (« salaire VIE », grille de l’année, classement des pays…), questions fréquentes avec réponses chiffrées et date de mise à jour des données
 Journal complet : [CHANGELOG.md](CHANGELOG.md)
 <!-- journal:fin -->
 

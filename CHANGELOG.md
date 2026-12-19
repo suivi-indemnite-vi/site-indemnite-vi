@@ -2,6 +2,11 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.18.0
+- Fiche pays : noms des pays écrits correctement (accents, « au Japon », « aux États-Unis ») ; un pays écrit de deux façons dans le Journal officiel n’a plus qu’une fiche
+- Liens vers la fiche du pays depuis la grille des indemnités, la comparaison entre pays, le pouvoir d’achat et les témoignages par pays
+- Partage d’une fiche pays (WhatsApp, LinkedIn…) : image d’aperçu propre au pays, avec son indemnité VIE du mois
+
 ### Version 1.17.2
 - Fiche pays : bouton « Voir les témoignages monde » dans tous les cas (le bouton vers les témoignages du pays reste réservé aux pays ayant au moins 5 réponses)
 
