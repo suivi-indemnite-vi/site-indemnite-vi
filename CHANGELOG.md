@@ -2,6 +2,9 @@
 
 Fichier généré automatiquement à partir des nouveautés du site (page « Nouveautés ») : ne pas le modifier ici, la source est la liste `NEWS_SITE` de `outils/port_maquette.py`.
 
+### Version 1.16.0
+- Espace admin : nouveau module global « Partage liens » — liens de toutes les pages avec un marqueur selon l’endroit du partage (WhatsApp, LinkedIn, Facebook, forum, école…), bouton Copier et message prêt à partager ; les visites arrivées par ces liens apparaissent dans Statistiques → Sources des visiteurs
+
 ### Version 1.15.2
 - Référencement : titres et descriptions des pages rédigés selon les recherches des internautes (« salaire VIE », grille de l’année, classement des pays…), questions fréquentes avec réponses chiffrées et date de mise à jour des données
 

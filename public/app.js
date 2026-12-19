@@ -297,6 +297,7 @@ V.accueil = ()=>`
 
 /* ===== Nouveautés (une entrée par version mise en ligne) et feuille de route (par ordre de priorité) ===== */
 const NEWS=[
+  {v:'1.16.0', d:'', items:['Espace admin : nouveau module global « Partage liens » — liens de toutes les pages avec un marqueur selon l’endroit du partage (WhatsApp, LinkedIn, Facebook, forum, école…), bouton Copier et message prêt à partager ; les visites arrivées par ces liens apparaissent dans Statistiques → Sources des visiteurs']},
   {v:'1.15.2', d:'', items:['Référencement : titres et descriptions des pages rédigés selon les recherches des internautes (« salaire VIE », grille de l’année, classement des pays…), questions fréquentes avec réponses chiffrées et date de mise à jour des données']},
   {v:'1.15.1', d:'', items:['Référencement : chaque page contient désormais, dès son chargement, un vrai texte lisible par les moteurs de recherche (explication de l’indemnité, montants officiels par pays, évolution de la part fixe) ; l’affichage pour les visiteurs ne change pas']},
   {v:'1.15.0', d:'', items:['Espace admin, Statistiques : nouveau bloc « Sources des visiteurs » — accès direct ou lien collé (WhatsApp, e-mail…), moteurs de recherche, réseaux sociaux, assistants IA, autres sites — avec les principaux sites d’origine et les étiquettes utm_source des liens ; robots jamais comptés', 'Mesure d’audience : seul le nom du site d’où vient le visiteur est noté, jamais l’adresse de la page ni ses recherches', 'Référencement : plan du site avec une date de mise à jour stable, adresse canonique complète et fil d’Ariane pour les moteurs de recherche']},
@@ -1372,6 +1373,8 @@ V.admin = ()=>{
       <span class="muted small">Messages reçus par le formulaire de contact (page Mentions légales &amp; contact). Effacés automatiquement après 60 jours.</span></a>
     <a class="mod on modglobal" href="#admin-certificats"><span class="gbadge">🌐 Module global</span><h3>Certificats https</h3>
       <span class="muted small">Certificats de sécurité du site, de www, de l’aperçu et des statistiques : émetteur, date d’expiration, renouvellement automatique.</span></a>
+    <a class="mod on modglobal" href="#admin-liens"><span class="gbadge">🌐 Module global</span><h3>Partage liens</h3>
+      <span class="muted small">Liens prêts à partager (WhatsApp, LinkedIn, Facebook, forums, écoles…) avec un marqueur : chaque visite arrivée par ces liens est comptée dans Statistiques → Sources des visiteurs.</span></a>
   </section>
   <span class="eyebrow">Modules du site</span>
   <section class="cards" aria-label="Modules à administrer">
@@ -1391,6 +1394,42 @@ function loadCerts(force){
     .catch(()=>{ st.certs={indisponible:true}; if(location.hash==='#admin-certificats') render(); });
 }
 const dateMtl=(x,heure)=>x?new Date(x).toLocaleString('fr-FR',{timeZone:'America/Montreal',dateStyle:'medium',...(heure?{timeStyle:'short'}:{})}):'—';
+/* ===== Partage liens (module global) : liens des pages avec marqueur utm_source ===== */
+// Adresse publique du site (le port la remplace par l'adresse réelle, sans « apercu. »)
+const LIEN_BASE=location.origin.replace('//apercu.','//');   // adresse publique (jamais l'aperçu)
+const LIEN_PAGES=[['accueil','Accueil'],['pays','Grille des indemnités par pays'],['comparaison','Classement des pays'],['remuneration','Pouvoir d’achat en monnaie locale'],['historique','Historique depuis 2014'],['epargne','Simulateur d’épargne'],['epargne-pays','Épargne : comparaison des pays'],['temoignages','Témoignages de volontaires'],['temoignages-pays','Témoignages par pays'],['temoignages-repondre','Questionnaire Témoignages (appel à répondre)'],['methodo','Méthodologie et sources']];
+const LIEN_CANAUX=[['whatsapp','WhatsApp'],['linkedin','LinkedIn'],['facebook','Facebook'],['instagram','Instagram'],['reddit','Reddit'],['forum','Forum d’expatriés'],['ecole','École / université'],['association','Association'],['blog','Blog'],['email','E-mail'],['sms','SMS'],['autre','Autre (à préciser)']];
+const lienMarqueur=c=>String(c||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
+const lienPage=v=>LIEN_BASE+((typeof ROUTES!=='undefined'&&ROUTES[v])||(v==='accueil'?'/':'/#'+v));
+const lienAvec=(v,m)=>{ const u=lienPage(v); return m?u+(u.includes('?')?'&':'?')+'utm_source='+encodeURIComponent(m):u; };
+V['admin-liens'] = ()=>{
+  if(!st.admin) return adminLogin();
+  const canal=st.plCanal||'whatsapp', autre=st.plAutre||'';
+  const m=canal==='autre'?lienMarqueur(autre):canal;
+  const msg=`Bonjour ! Pour connaître l’indemnité des VIE / VIA dans chaque pays, son évolution et le pouvoir d’achat sur place, ce site gratuit est très pratique : ${lienAvec('accueil',m)}`;
+  return `<section class="view">${adminHead('Administration · Partage liens',true)}
+  <div class="note small" style="display:grid;gap:4px"><strong>🌐 Module global</strong><span>Liens vers les pages du site, avec un <strong>marqueur</strong> (« utm_source ») qui indique où vous les avez partagés. Les visiteurs arrivés par ces liens apparaissent dans <a href="#admin-stats">Statistiques</a> → Sources des visiteurs → <em>Liens avec étiquette</em>. Le marqueur ne contient aucune donnée personnelle.</span></div>
+  <div class="toolbar">
+    <div class="field"><label for="plCanal">Où allez-vous partager ?</label><select id="plCanal">${LIEN_CANAUX.map(([k,l])=>`<option value="${k}" ${k===canal?'selected':''}>${l}</option>`).join('')}</select></div>
+    ${canal==='autre'?`<div class="field"><label for="plAutre">Nom du marqueur</label><input type="text" id="plAutre" value="${esc(autre)}" maxlength="40" placeholder="ex. groupe-vie-japon"></div>`:''}
+    <span class="small muted" style="padding-bottom:8px">Marqueur : <code>${esc(m||'(à saisir)')}</code></span></div>
+  ${canal==='autre'?'<p class="small muted" style="margin:0">Astuce : un marqueur précis (ex. <code>groupe-vie-japon</code>, <code>ecole-essec</code>) permet de savoir exactement quel partage a fonctionné. Lettres, chiffres et tirets seulement.</p>':''}
+  <div class="panel"><h2>Liens des pages</h2>
+    <div class="tscroll"><table class="list"><thead><tr><th>Page</th><th>Lien à partager</th><th></th></tr></thead><tbody>
+    ${LIEN_PAGES.map(([v,l])=>{ const u=lienAvec(v,m); return `<tr><td>${esc(l)}</td><td class="small" style="word-break:break-all"><code>${esc(u)}</code></td><td class="r"><button type="button" class="btn ghost" data-copie="${esc(u)}">Copier</button></td></tr>`; }).join('')}
+    </tbody></table></div></div>
+  <div class="panel"><h2>Message prêt à partager</h2>
+    <p class="small" style="margin:0 0 8px">${esc(msg)}</p>
+    <div><button type="button" class="btn" data-copie="${esc(msg)}">Copier le message</button></div></div>
+  <ul class="small muted" style="margin:0;padding-left:18px">
+    <li>Sans marqueur, une visite venue de WhatsApp, d’un SMS ou d’un e-mail est comptée en « accès direct ou lien collé » : ces applications ne disent pas d’où vient le visiteur.</li>
+    <li>Seuls les vrais visiteurs sont comptés (au moins 30 s sur une page avec une interaction), jamais les robots.</li></ul></section>`;
+};
+document.addEventListener('change',e=>{ if(e.target.id==='plCanal'){ st.plCanal=e.target.value; render(); } });
+document.addEventListener('input',e=>{ if(e.target.id==='plAutre'){ st.plAutre=e.target.value; const pos=e.target.selectionStart; render(); const i=document.getElementById('plAutre'); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(_){} } } });
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-copie]'); if(!b) return;
+  const fin=ok=>{ const t=b.textContent; b.textContent=ok?'Copié ✓':'Copie impossible'; setTimeout(()=>{ b.textContent=t; },1500); };
+  try{ navigator.clipboard.writeText(b.dataset.copie).then(()=>fin(true),()=>fin(false)); }catch(_){ fin(false); } });
 V['admin-certificats'] = ()=>{
   if(!st.admin) return adminLogin();
   loadCerts(); const d=st.certs, ok=d&&!d.indisponible;
@@ -2739,7 +2778,7 @@ function render(){
   const inModule=['remuneration','historique','pays','comparaison','proposer','methodo','indices'].includes(view), inEp=view.startsWith('epargne'), inTem=view.startsWith('temoignages');
   st.vue=view; epNav(inEp,inTem);
   $('#modnav').hidden=!(inModule||inEp||inTem); const mb=$('#menuBtn'); if(mb){ mb.hidden=!(inModule||inEp||inTem); mb.setAttribute('aria-expanded','false'); } document.body.classList.remove('menu-open');
-  const mn=inModule?'Pouvoir d’achat VI':inEp?'Épargne en VI':inTem?'Témoignages de VI':view==='admin-temoignages'?'Administration · Témoignages':view==='admin-epargne'?'Administration · Épargne en VI':view==='admin-pouvoir'?'Administration · Pouvoir d’achat VI':view==='admin-stats'?'Administration · Statistiques':view==='admin-messages'?'Administration · Messages':view==='admin-certificats'?'Administration · Certificats https':view==='admin'?'Administration':view==='roadmap'?'Nouveautés et feuille de route':view==='dons'?'Dons pour l’hébergement':'';
+  const mn=inModule?'Pouvoir d’achat VI':inEp?'Épargne en VI':inTem?'Témoignages de VI':view==='admin-temoignages'?'Administration · Témoignages':view==='admin-epargne'?'Administration · Épargne en VI':view==='admin-pouvoir'?'Administration · Pouvoir d’achat VI':view==='admin-stats'?'Administration · Statistiques':view==='admin-messages'?'Administration · Messages':view==='admin-certificats'?'Administration · Certificats https':view==='admin-liens'?'Administration · Partage liens':view==='admin'?'Administration':view==='roadmap'?'Nouveautés et feuille de route':view==='dons'?'Dons pour l’hébergement':'';
   $('#modname').textContent=mn; $('#modname').hidden=!mn;
   $('#statusbar').innerHTML = inModule ? statusBar() : '';
   const navView = view==='indices' ? 'methodo' : view;   // le tableau des villes fait partie de la Méthodologie
